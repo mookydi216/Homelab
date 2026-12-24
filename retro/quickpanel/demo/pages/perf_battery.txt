@@ -1,0 +1,6 @@
+TITLE	Battery use
+W	lowbat	Warn when it runs low	1	At 20, 10 and 5%, over any game
+H	Most hungry first
+I	Rocket Parade	3.6 W	A full charge lasts 3 h 05 m. Played 2 h 06 m on battery
+I	Lantern Harbor	2.4 W	A full charge lasts 4 h 38 m. Played 5 h 30 m on battery
+I	Moss Kingdom	1.6 W	A full charge lasts 6 h 57 m. Played 1 h 06 m on battery

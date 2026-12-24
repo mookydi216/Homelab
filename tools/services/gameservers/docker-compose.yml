@@ -1,0 +1,29 @@
+# I1: game servers started and stopped on demand (never at boot). Names start with hl-game- so the agent can manage them.
+#   docker compose --profile minecraft up -d      (start)      docker compose --profile minecraft stop   (stop)
+# Data lives in ./data/<game> on the big drive. Memory caps keep the 16 GB server usable.
+services:
+  hl-game-minecraft:
+    profiles: ["minecraft"]
+    image: itzg/minecraft-server:java21
+    container_name: hl-game-minecraft
+    restart: "no"
+    ports: ["25565:25565", "19132:19132/udp"]       # Java + Bedrock (Geyser)
+    environment:
+      EULA: "TRUE"
+      TYPE: "PAPER"
+      VERSION: "LATEST"
+      MEMORY: "3G"
+      PLUGINS: "https://download.geysermc.org/v2/projects/geyser/versions/latest/builds/latest/downloads/spigot,https://download.geysermc.org/v2/projects/floodgate/versions/latest/builds/latest/downloads/spigot"
+      ENABLE_WHITELIST: "true"
+      WHITELIST: "${MC_WHITELIST:-}"
+    volumes: ["./data/minecraft:/data"]
+    mem_limit: 4g
+  hl-game-terraria:
+    profiles: ["terraria"]
+    image: ryshe/terraria:latest
+    container_name: hl-game-terraria
+    restart: "no"
+    ports: ["7777:7777"]
+    environment: {WORLD_FILENAME: "homelab.wld", PASSWORD: "${TERRARIA_PASSWORD:-}"}
+    volumes: ["./data/terraria:/root/.local/share/Terraria/Worlds"]
+    mem_limit: 1g

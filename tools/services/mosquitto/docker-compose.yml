@@ -1,0 +1,17 @@
+# Mosquitto - MQTT broker (port 1883, login required). Used by Home Assistant (MQTT integration), ring-mqtt (Ring
+# cameras/doorbell) and the Homelab agent (Server > Integrations > MQTT). Users: homelab, hass, ringmqtt
+# (passwords in ~/services/credentials.txt). Add a user:
+#   docker exec mosquitto mosquitto_passwd -b /mosquitto/config/passwd <user> <password> && docker restart mosquitto
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    container_name: mosquitto
+    restart: unless-stopped
+    user: "${PUID:-1000}:${PGID:-1000}"
+    ports:
+      - "1883:1883"
+    volumes:
+      - ./config:/mosquitto/config
+      - ./data:/mosquitto/data
+      - ./log:/mosquitto/log
+    mem_limit: 64m

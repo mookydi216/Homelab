@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Homelab Pen
+Comment=Portable remote access to your home PC
+Exec=bash -c 'cd "$(dirname "%k")" && ./run.sh'
+Terminal=true
+Icon=drive-removable-media
+Categories=Network;RemoteAccess;

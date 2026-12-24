@@ -1,0 +1,34 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+p = playing(); RP = {"b": 0, "y": 1, "select": 2, "start": 3, "up": 4, "down": 5, "left": 6, "right": 7, "a": 8, "x": 9, "l": 10, "r": 11, "l2": 12, "r2": 13, "l3": 14, "r3": 15}  # noqa: E702
+N = {0: "B", 1: "Y", 2: "Select", 3: "Start", 4: "Up", 5: "Down", 6: "Left", 7: "Right", 8: "A", 9: "X", 10: "L1", 11: "R1", 12: "L2", 13: "R2", 14: "L3", 15: "R3", -1: "Nothing"}
+if not p.get("retroarch") or not p.get("core_name"):
+    if VERB == "page": info("Start a RetroArch game first", "", "Then its buttons can be changed here")  # noqa: E701
+    sys.exit(0)
+own = conf("map_game", "1") == "1"; base = Path(p["config"]) / "remaps" / p["core_name"]  # noqa: E702
+f = base / ((Path(p["rom"]).stem if own else p["core_name"]) + ".rmp")
+
+
+def now(k):
+    v = cfg_get(f, f"input_player1_btn_{k}"); return int(v) if re.fullmatch(r"-?\d+", v) else RP[k]  # noqa: E702
+
+
+if VERB == "page" and not SUB:
+    switch("map_game", "Only for this game", own, p["name"] if own else f"For every {p['core_name']} game"); switch("ab", "Swap A and B", now("a") == 0 and now("b") == 8); switch("xy", "Swap X and Y", now("x") == 1 and now("y") == 9)  # noqa: E702
+    head("What each button does")
+    for k in RP: page("b:" + k, N[RP[k]], N.get(now(k), "?"))  # noqa: E701
+    do("reset", "Back to normal")
+elif VERB == "page":
+    title(f"{N[RP[SUB[2:]]]} acts as")
+    for v in [*range(16), -1]: do(f"v:{v}", N[v], "✓" if now(SUB[2:]) == v else "")  # noqa: E701
+else:
+    if ID == "map_game": conf_set("map_game", VALUE)  # noqa: E701
+    elif ID == "reset": f.exists() and shutil.move(str(f), str(f) + ".old")  # noqa: E701
+    elif ID in ("ab", "xy"):
+        a, b = ID
+        for x, y in ((a, b), (b, a)): cfg_set(f, f"input_player1_btn_{x}", RP[y] if VALUE == "1" else RP[x])  # noqa: E701
+    elif ID.startswith("v:"): cfg_set(f, f"input_player1_btn_{SUB[2:]}", ID[2:])  # noqa: E701
+    if ID != "map_game": say("From the next start of the game")  # noqa: E701
+    again()

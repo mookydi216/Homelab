@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Retro</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{--bg:#1c1b1a;--panel:#2a2927;--panel2:#33312f;--line:#403f3b;--txt:#ece9e4;--mut:#a39f99;--acc:#c96442;--acc2:#e08a68;--bad:#d16a5a}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header a,header button{color:var(--txt);text-decoration:none}
+.tabs{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+.tab{background:none;border:0;color:var(--mut);padding:8px 14px;border-radius:999px;font:inherit;cursor:pointer}
+.tab.sel{background:var(--acc);color:#fff}
+.ic{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
+main{flex:1;min-height:0;overflow:auto;padding:14px 16px 60px;max-width:1100px;width:100%;margin:0 auto}
+.folder{margin:18px 0 6px;font-weight:700;color:var(--acc2);display:flex;gap:8px;align-items:center}
+.row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px}
+.row:hover{background:var(--panel)}
+.row .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .z{color:var(--mut);font-size:12px;white-space:nowrap}
+.row button{background:none;border:0;color:var(--mut);cursor:pointer;font-size:15px;padding:4px 8px;border-radius:8px}
+.row button:hover{color:var(--bad);background:var(--panel2)}
+.empty{color:var(--mut);padding:30px 0;text-align:center}
+.card2{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
+.card2 .h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-weight:600}
+.card2 .h .z{color:var(--mut);font-weight:400;font-size:13px}
+.card2 .sub{color:var(--mut);font-size:13px;margin-top:4px}
+.card2 .v{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.pill{background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}
+.pill:hover{border-color:var(--acc)}
+.bar{height:3px;background:var(--panel2);border-radius:2px;overflow:hidden;margin:6px 0}
+.bar i{display:block;height:100%;background:var(--acc)}
+.note{color:var(--mut);font-size:13px;padding:10px 0}
+.heat{display:block;margin:10px 0}
+.heat rect{rx:2;ry:2}
+.heat .lbl{fill:var(--mut);font-size:9px}
+.legend{display:flex;align-items:center;gap:4px;color:var(--mut);font-size:12px;margin-top:4px}
+.legend i{width:10px;height:10px;border-radius:2px;display:inline-block}
+</style>
+</head><body>
+<header>
+  <a class="ic" id="back" href="/ui/app">&#8592;</a>
+  <div class="tabs">
+    <button class="tab" data-v="roms" id="troms">ROMs</button>
+    <button class="tab" data-v="bios" id="tbios">BIOS</button>
+    <button class="tab" data-v="saves" id="tsaves">Saves</button>
+    <button class="tab" data-v="activity" id="tactivity">Activity</button>
+    <button class="tab" data-v="devices" id="tdevices">Devices</button>
+    <button class="tab" data-v="discover" id="tdiscover">Discover</button>
+    <button class="tab" data-v="pc" id="tpc">PC Games</button>
+  </div>
+  <span id="upl" class="ic"></span><button class="ic" id="addf"></button>
+</header>
+<main><div id="out"></div></main>
+<script>
+const HLS=(()=>{try{return sessionStorage.getItem('hl_s')||''}catch(_){return ''}})();
+if(!HLS)location.replace('/');
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function signedOut(){try{sessionStorage.removeItem('hl_s')}catch(_){}location.replace('/')}
+async function api(path,o){o=Object.assign({headers:{}},o||{});o.headers['Authorization']='Bearer '+HLS;
+  if(o.body&&!o.headers['content-type'])o.headers['content-type']='application/json';
+  const r=await fetch('/ui/api'+path,o);if(r.status===401){signedOut();throw new Error('auth')}return r}
+const size=n=>n<1048576?(n/1024).toFixed(0)+' KB':n<1073741824?(n/1048576).toFixed(0)+' MB':(n/1073741824).toFixed(2)+' GB';
+const ago=ms=>{if(!ms)return'never';const s=(Date.now()-ms)/1000;if(s<60)return'just now';if(s<3600)return Math.floor(s/60)+'m ago';
+  if(s<86400)return Math.floor(s/3600)+'h ago';return Math.floor(s/86400)+'d ago'};
+
+let view='roms';
+
+// ---- ROMs / BIOS: both are "system/name" grouped listings, just different endpoints/shapes
+async function loadLibrary(kind,path,_a,_b,uploadFn,delFn,isManifest){
+  const out=$('#out');out.replaceChildren(el('div','empty','Loading...'));
+  const r=await api(path);if(!r.ok){out.replaceChildren(el('div','empty','Could not load.'));return}
+  const j=await r.json();
+  let items=isManifest?Object.entries(j.files).map(([rel,m])=>{const i=rel.indexOf('/');
+      return{system:rel.slice(0,i),name:rel.slice(i+1),size:m.size}}):j.roms;
+  out.replaceChildren();
+  if(!items.length){out.append(el('div','empty','No '+kind+' yet. Use "Add '+(kind==='roms'?'ROM':'BIOS')+'" above, or drop files into retro/'+kind+'/<system>/ on the server.'));return}
+  const bySystem={};for(const it of items)(bySystem[it.system]=bySystem[it.system]||[]).push(it);
+  for(const sys of Object.keys(bySystem).sort()){
+    out.append(el('div','folder','\u{1F4C1} '+sys));
+    for(const it of bySystem[sys].sort((a,b)=>a.name.localeCompare(b.name))){
+      const row=el('div','row');row.append(el('div','n',it.name),el('span','z',size(it.size)));
+      const del=el('button',null,'✕');del.title='Delete from the library';
+      del.onclick=async()=>{if(!confirm('Delete '+it.name+' from the Homelab library? Devices that already pulled it keep their copy.'))return;
+        await delFn(it.system,it.name);load()};
+      row.append(del);out.append(row)}}
+  $('#addf').onclick=()=>pickUpload(uploadFn);
+}
+
+async function pickUpload(uploadFn){
+  const i=document.createElement('input');i.type='file';i.multiple=true;i.click();
+  i.onchange=async()=>{for(const f of i.files){const system=prompt('System for '+f.name+'? (e.g. snes, psx)','');
+    if(!system)continue;await uploadFn(system.trim(),f)}load()}}
+
+async function uploadChunks(url,file){
+  let off=0;const chunk=3145728;
+  while(off<file.size||file.size===0){
+    $('#upl').textContent=file.name+' - '+Math.round(off*100/Math.max(1,file.size))+'%';
+    const end=Math.min(file.size,off+chunk);
+    const r=await api(url+(url.includes('?')?'&':'?')+'offset='+off+'&total='+file.size,
+      {method:'POST',body:file.slice(off,end),headers:{'content-type':'application/octet-stream'}});
+    if(!r.ok){alert(file.name+': upload failed');$('#upl').textContent='';return}
+    const j=await r.json();off=j.have;if(off>=file.size||file.size===0)break}
+  $('#upl').textContent=''}
+async function retroRomUpload(system,file){await uploadChunks('/retro/roms/upload?system='+encodeURIComponent(system)+'&name='+encodeURIComponent(file.name),file)}
+async function retroBiosUpload(system,file){await uploadChunks('/retro/bios/upload?name='+encodeURIComponent(system+'/'+file.name),file)}
+async function delRom(system,name){await api('/retro/roms?system='+encodeURIComponent(system)+'&name='+encodeURIComponent(name),{method:'DELETE'})}
+async function delBios(system,name){await api('/retro/bios?name='+encodeURIComponent(system+'/'+name),{method:'DELETE'})}
+
+// ---- Saves: version/updated-by per slot, with restore-an-old-version
+async function loadSaves(){
+  const out=$('#out');out.replaceChildren(el('div','empty','Loading...'));
+  const r=await api('/retro/saves/manifest');if(!r.ok){out.replaceChildren(el('div','empty','Could not load.'));return}
+  const slots=(await r.json()).slots;out.replaceChildren();
+  const names=Object.keys(slots);
+  if(!names.length){out.append(el('div','empty','No saves have synced yet.'));return}
+  names.sort((a,b)=>slots[b].updated_ts-slots[a].updated_ts);
+  for(const slot of names){const m=slots[slot];
+    const c=el('div','card2');
+    c.append(el('div','h',null));
+    c.firstChild.append(el('span',null,slot),el('span','z','v'+m.version+' · '+size(m.size)));
+    c.append(el('div','sub','updated '+ago(m.updated_ts*1000)+' by '+(m.updated_by_label||m.updated_by||'unknown')));
+    const v=el('div','v');c.append(v);
+    (async()=>{const hr=await api('/retro/saves/history?slot='+encodeURIComponent(slot));if(!hr.ok)return;
+      const versions=(await hr.json()).versions;
+      for(const old of versions){const p=el('button','pill','restore v'+old);
+        p.onclick=()=>downloadVersion(slot,old);v.append(p)}})();
+    out.append(c)}
+}
+
+// ---- Activity: a GitHub-style play-day heatmap, one full year (D)
+async function loadActivity(){
+  const out=$('#out');out.replaceChildren(el('div','empty','Loading...'));
+  const r=await api('/retro/activity?days=371');if(!r.ok){out.replaceChildren(el('div','empty','Could not load.'));return}
+  const days=(await r.json()).days;out.replaceChildren();
+  const today=new Date();today.setUTCHours(0,0,0,0);
+  const start=new Date(today);start.setUTCDate(start.getUTCDate()-370);
+  start.setUTCDate(start.getUTCDate()-start.getUTCDay());  // back up to the Sunday on/before
+  const weeks=Math.ceil((today-start)/86400000/7)+1;
+  const cell=11,gap=3,step=cell+gap,top=16,left=2;
+  const w=left+weeks*step,h=top+7*step;
+  const max=Math.max(1,...Object.values(days));
+  const shade=n=>n<=0?'var(--panel2)':n>=max*0.75?'var(--acc)':n>=max*0.4?'var(--acc2)':'color-mix(in srgb, var(--acc2) 45%, var(--panel2))';
+  let svg='<svg class="heat" viewBox="0 0 '+w+' '+h+'" width="100%" style="max-width:'+w+'px" role="img" aria-label="Play activity over the last year">';
+  let lastMonth=-1,total=0,activeDays=0;
+  for(let wk=0;wk<weeks;wk++){
+    for(let d=0;d<7;d++){
+      const dt=new Date(start);dt.setUTCDate(dt.getUTCDate()+wk*7+d);
+      if(dt>today)continue;
+      if(d===0){const m=dt.getUTCMonth();if(m!==lastMonth){lastMonth=m;
+        svg+='<text class="lbl" x="'+(left+wk*step)+'" y="10">'+dt.toLocaleString('en',{month:'short',timeZone:'UTC'})+'</text>'}}
+      const key=dt.toISOString().slice(0,10),n=days[key]||0;
+      if(n){total+=n;activeDays++}
+      svg+='<rect x="'+(left+wk*step)+'" y="'+(top+d*step)+'" width="'+cell+'" height="'+cell+'" fill="'+shade(n)+'">'+
+        '<title>'+key+': '+n+' save'+(n===1?'':'s')+'</title></rect>'}}
+  svg+='</svg>';
+  out.insertAdjacentHTML('beforeend',svg);
+  out.append(el('div','sub',activeDays+' day(s) played in the last year · '+total+' save'+(total===1?'':'s')+' synced in all'));
+  const leg=el('div','legend',null);leg.append('Less');
+  for(const c of ['var(--panel2)','color-mix(in srgb, var(--acc2) 45%, var(--panel2))','var(--acc2)','var(--acc)']){
+    const i=document.createElement('i');i.style.background=c;leg.append(i)}
+  leg.append('More');out.append(leg);
+}
+
+async function downloadVersion(slot,version){
+  const r=await api('/retro/saves/get_version?slot='+encodeURIComponent(slot)+'&version='+version);
+  if(!r.ok){alert('Could not fetch that version');return}
+  const blob=await r.blob(),a=document.createElement('a');
+  a.href=URL.createObjectURL(blob);a.download=slot.split('/').pop()+'.v'+version;a.click();
+  alert('Downloaded v'+version+' of '+slot+' - copy it onto the device by hand to actually restore it there.');
+}
+
+// ---- Devices: read-only fleet view (revoking a device is done from a phone/watch, by design)
+async function loadDevices(){
+  const out=$('#out');out.replaceChildren(el('div','empty','Loading...'));
+  const r=await api('/manager/state');if(!r.ok){out.replaceChildren(el('div','empty','Could not load (manager only).'));return}
+  const j=await r.json();const keys=(j.keys||[]).filter(k=>k.kind==='retro');
+  out.replaceChildren();
+  out.append(el('div','note','Retro handhelds paired with this server. To revoke one, use the Manager tab on a phone or watch - not from the browser, by design.'));
+  if(!keys.length){out.append(el('div','empty','No retro handhelds paired yet. See RETRO-GUIDE.md to pair one.'));return}
+  for(const k of keys.sort((a,b)=>b.last-a.last)){
+    const c=el('div','card2');
+    c.append(el('div','h',null));
+    c.firstChild.append(el('span',null,k.name||k.id),el('span','z',k.used?'last seen '+ago(k.last*1000):'never connected'));
+    c.append(el('div','sub','paired '+ago(k.created*1000)));
+    out.append(c)}
+}
+
+async function loadDiscover(){
+  const out=$('#out'); out.replaceChildren();
+  out.append(el('div','note','Search game releases via Prowlarr indexers (RetroArr/Questarr-style discovery). Adds use existing qBittorrent.'));
+  const row=el('div','row'); row.style.gap='8px'; row.style.flexWrap='wrap';
+  const q=document.createElement('input'); q.className='inp'; q.placeholder='Search games'; q.style.maxWidth='420px';
+  const mode=document.createElement('select'); mode.className='inp'; mode.style.maxWidth='180px'; mode.innerHTML='<option value="retro">Retro/console</option><option value="pc">Modern PC</option>';
+  const b=document.createElement('button'); b.className='btn'; b.textContent='Search';
+  row.append(q,mode,b); out.append(row);
+  const list=el('div'); out.append(list);
+  b.onclick=async()=>{
+    b.disabled=true; list.textContent='Searching…';
+    try{
+      const d=await jget((mode.value==='pc'?'/v1/games/pc/search?q=':'/v1/games/retro/search?q=')+encodeURIComponent(q.value));
+      const items=d.items||[]; list.replaceChildren();
+      if(!items.length){ list.append(el('div','empty','No results.')); return; }
+      for(const it of items){
+        const c=el('div','card2');
+        c.append(el('div','h',it.title||'Release'), el('div','sub',(it.indexer||'')+' · '+(it.protocol||'')+' · '+(it.size?Math.round(it.size/1048576)+' MB':'')+' · seeds '+(it.seeders??'?')));
+        const add=document.createElement('button'); add.className='btn'; add.textContent='Add to qBittorrent';
+        add.onclick=async()=>{
+          add.disabled=true;
+          try{
+            const body={category: mode.value==='pc'?'pc-games':'retro-games'};
+            const link=it.magnetUrl||it.downloadUrl||'';
+            if(link.startsWith('magnet:')) body.magnet=link; else body.url=link;
+            await jpost('/v1/torrents/add', body); add.textContent='Added';
+          }catch(e){ alert(String(e.message||e)); add.disabled=false; }
+        };
+        c.append(add); list.append(c);
+      }
+    }catch(e){ list.textContent=String(e.message||e); }
+    finally{ b.disabled=false; }
+  };
+}
+
+async function loadPcGames(){
+  const out=$('#out'); out.replaceChildren();
+  out.append(el('div','note','Modern PC games (Questarr-style local section). Separate from retro ROMs. Save sync uses Homelab save slots / game_save_bridge.'));
+  const row=el('div','row'); row.style.gap='8px'; row.style.flexWrap='wrap';
+  const t=document.createElement('input'); t.className='inp'; t.placeholder='Game title'; t.style.maxWidth='320px';
+  const add=document.createElement('button'); add.className='btn'; add.textContent='Add wanted';
+  row.append(t,add); out.append(row);
+  const list=el('div'); out.append(list);
+  async function refresh(){
+    const d=await jget('/v1/games/pc'); const items=d.items||[]; list.replaceChildren();
+    if(!items.length){ list.append(el('div','empty','No PC games yet.')); return; }
+    for(const g of items){
+      const c=el('div','card2'); c.append(el('div','h',(g.title||g.id)+' — '+(g.status||'')), el('div','sub','save slot: '+(g.save_slot||'')));
+      const actions=el('div','row'); actions.style.gap='8px';
+      for(const st of ['ready','installed']){
+        const b=document.createElement('button'); b.className='btn'; b.textContent=st; b.onclick=async()=>{ await jpost('/v1/games/pc/'+encodeURIComponent(g.id)+'/status',{status:st}); refresh(); }; actions.append(b);
+      }
+      const del=document.createElement('button'); del.className='btn'; del.textContent='Delete'; del.onclick=async()=>{ await fetch('/ui/api/v1/games/pc/'+encodeURIComponent(g.id),{method:'DELETE',headers:hdr()}); refresh(); }; actions.append(del);
+      c.append(actions); list.append(c);
+    }
+  }
+  add.onclick=async()=>{ if(!t.value.trim()) return; await jpost('/v1/games/pc',{title:t.value.trim(),status:'wanted'}); t.value=''; refresh(); };
+  await refresh();
+}
+
+async function load(){
+  const addf=$('#addf');
+  addf.style.display=(view==='roms'||view==='bios')?'inline-block':'none';
+  addf.textContent=view==='roms'?'Add ROM':'Add BIOS';
+  $('#err').textContent='';
+  try{
+    if(view==='roms') return await loadLibrary('roms','/v1/retro/roms','system','name',retroRomUpload,delRom,false);
+    if(view==='bios') return await loadLibrary('bios','/v1/retro/bios/manifest','_','_',retroBiosUpload,delBios,true);
+    if(view==='saves') return await loadSaves();
+    if(view==='activity') return await loadActivity();
+    if(view==='devices') return await loadDevices();
+    if(view==='discover') return await loadDiscover();
+    if(view==='pc') return await loadPcGames();
+  }catch(e){ $('#err').textContent=String(e.message||e); }
+}
+
+document.querySelectorAll('.tab[data-v]').forEach(b=>b.onclick=()=>{view=b.dataset.v;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('sel',x===b));load()});
+$('#troms').classList.add('sel');
+load();
+</script>
+</body></html>

@@ -1,0 +1,41 @@
+{
+  "format": "homelab-extra/1",
+  "id": "tide-pool",
+  "type": "theme",
+  "name": "Tide pool",
+  "author": "Homelab",
+  "version": "1.0",
+  "about": "Sea-glass greens and deep water blues, soft round cards",
+  "theme": {
+    "round": true,
+    "radius": 18,
+    "backdrop": "dots",
+    "glass": false,
+    "light": {
+      "bg": "#EEF4F2",
+      "surf": "#FFFFFF",
+      "surf2": "#E0ECE8",
+      "line": "#C9DCD6",
+      "text": "#10221F",
+      "mute": "#4E6661",
+      "acc": "#0F6E66",
+      "acc2": "#2F5D8A",
+      "good": "#2E7D46",
+      "warn": "#946200",
+      "bad": "#B3343F"
+    },
+    "dark": {
+      "bg": "#08151A",
+      "surf": "#10242A",
+      "surf2": "#173039",
+      "line": "#22414A",
+      "text": "#E3F1EE",
+      "mute": "#9DB8B3",
+      "acc": "#4FC9B8",
+      "acc2": "#82B4E6",
+      "good": "#86D39B",
+      "warn": "#F0B85E",
+      "bad": "#FF8C8C"
+    }
+  }
+}

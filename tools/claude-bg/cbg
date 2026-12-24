@@ -1,0 +1,12 @@
+#!/bin/bash
+# cbg [new|last|<session id>|ls]  - Claude in the background (systemd user service + its own tmux), then attach.
+# Survives closing the app, losing SSH and restarting the Homelab agent. Detach: Ctrl+B then D.
+set -e
+case "${1:-last}" in
+  ls)   systemctl --user list-units 'claude-bg@*' --no-legend --plain | awk '{print $1, $4}'; exit 0 ;;
+  new)  n="new-$(date +%m%d-%H%M%S)" ;;
+  last) n="last" ;;
+  *)    n="resume-$1" ;;
+esac
+systemctl --user is-active -q "claude-bg@$n" || systemctl --user start "claude-bg@$n"
+exec tmux -L "claude-$n" attach -t "$n"

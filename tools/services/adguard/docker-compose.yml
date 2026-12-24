@@ -1,0 +1,11 @@
+# AdGuard Home - network-wide ad blocking. DNS on the server's LAN address (port 53), web page on port 3003.
+# The Homelab's own phone ad blocker (VPN) forwards to it: [dns] upstream = "<this server LAN address>" in ~/homelab/agent/config.toml.
+services:
+  adguard:
+    image: adguard/adguardhome:latest
+    container_name: adguard
+    network_mode: host
+    restart: unless-stopped
+    volumes:
+      - ./work:/opt/adguardhome/work
+      - ./conf:/opt/adguardhome/conf

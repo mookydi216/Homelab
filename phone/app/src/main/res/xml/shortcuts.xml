@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2026-11-30: long-press the Homelab icon. MainActivity.route() reads "go" (Widgets.route). -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="ask" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_ask" android:shortcutLongLabel="@string/shortcut_ask">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.homelab.phone"
+            android:targetClass="dev.homelab.phone.MainActivity">
+            <extra android:name="go" android:value="ask" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="tor" android:enabled="true" android:icon="@mipmap/ic_launcher"
+        android:shortcutShortLabel="@string/shortcut_tor" android:shortcutLongLabel="@string/shortcut_tor">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.homelab.phone"
+            android:targetClass="dev.homelab.phone.MainActivity">
+            <extra android:name="go" android:value="tor" />
+        </intent>
+    </shortcut>
+    <shortcut android:shortcutId="wakepc" android:enabled="true" android:icon="@drawable/ic_tile_wakepc"
+        android:shortcutShortLabel="@string/shortcut_wakepc" android:shortcutLongLabel="@string/shortcut_wakepc">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="dev.homelab.phone"
+            android:targetClass="dev.homelab.phone.MainActivity">
+            <extra android:name="go" android:value="wakepc" />
+        </intent>
+    </shortcut>
+</shortcuts>

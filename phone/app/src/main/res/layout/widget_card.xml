@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- review 2 #15: one card layout for the Continue, Downloads and Health widgets; 2026-12-08: cover on Continue -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/c_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal"
+    android:background="@drawable/widget_bg" android:padding="12dp" android:gravity="center_vertical">
+    <ImageView android:id="@+id/c_cover" android:layout_width="52dp" android:layout_height="74dp"
+        android:layout_marginEnd="10dp" android:scaleType="centerCrop" android:visibility="gone"
+        android:contentDescription="Cover" />
+    <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
+        android:orientation="vertical">
+        <TextView android:id="@+id/c_kicker" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:textColor="#FF98A0AA" android:textSize="11sp" android:text="Homelab" />
+        <TextView android:id="@+id/c_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#FFECEEF1" android:textSize="16sp" android:textStyle="bold" android:maxLines="2" android:ellipsize="end"
+            android:text="Open the app once" />
+        <TextView android:id="@+id/c_line" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:textColor="#FF98A0AA" android:textSize="12sp" android:maxLines="2" android:ellipsize="end" android:text="" />
+        <ProgressBar android:id="@+id/c_bar" style="@android:style/Widget.ProgressBar.Horizontal" android:layout_width="match_parent"
+            android:layout_height="6dp" android:layout_marginTop="8dp" android:max="100" android:progress="0" />
+    </LinearLayout>
+</LinearLayout>

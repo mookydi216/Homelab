@@ -1,0 +1,16 @@
+[Unit]
+Description=Repair USB HDD filesystems (/hdd, /boot) before mounting if errors are flagged
+DefaultDependencies=no
+Wants=dev-mapper-ubuntu\x2d\x2dvg\x2dubuntu\x2d\x2dlv.device dev-disk-by\x2duuid-44e1f282\x2d07f3\x2d49f9\x2d9bda\x2d764929b32ebe.device
+After=dev-mapper-ubuntu\x2d\x2dvg\x2dubuntu\x2d\x2dlv.device dev-disk-by\x2duuid-44e1f282\x2d07f3\x2d49f9\x2d9bda\x2d764929b32ebe.device
+Before=hdd.mount boot.mount systemd-fsck@dev-mapper-ubuntu\x2d\x2dvg\x2dubuntu\x2d\x2dlv.service local-fs.target shutdown.target
+Conflicts=shutdown.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/sbin/hdd-fsck-guard
+TimeoutStartSec=0
+
+[Install]
+WantedBy=local-fs.target

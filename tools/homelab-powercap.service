@@ -1,0 +1,10 @@
+[Unit]
+Description=Homelab: cap the CPU so the server stays near 25 W
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/homelab-powercap
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

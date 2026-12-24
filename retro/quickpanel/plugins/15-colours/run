@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+d = qp("colour")
+if VERB == "page":
+    for k, n, i in (("saturation", "Colour strength", "drop"), ("contrast", "Contrast", "sun"), ("brightness", "Dark areas", "moon"), ("hue", "Tint", "drop")):
+        if k in d.get("now", {}): slider(k, n, d["now"][k], i, "50% is normal")  # noqa: E701
+    if not d.get("now"): info("This screen has no colour control", "", "A shader can still change the colours of games")  # noqa: E701
+    else: do("reset", "Back to normal")  # noqa: E701
+elif ID == "reset":
+    for k in d.get("now", {}): qp("colour", k, "50"); conf_set("col_" + k, 50)  # noqa: E701,E702
+    again()
+else: qp("colour", ID, VALUE); conf_set("col_" + ID, VALUE)  # noqa: E701,E702

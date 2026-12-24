@@ -1,0 +1,19 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+d = qp("shader", "list"); names = d.get("shaders", []); L = [x for x in d.get("systems", [])]  # noqa: E702
+HAND = {"gb", "gbc", "gba", "gamegear", "ngp", "ngpc", "wonderswan", "wonderswancolor", "atarilynx", "lynx", "nds", "pokemonmini", "gameandwatch"}
+if VERB == "page" and not SUB:
+    head("Sets"); page("all:hand", "Every handheld system"); page("all:tv", "Every TV system"); do("off", "All off")  # noqa: E702
+    head("One system")
+    for i, x in enumerate(L): page(f"one:{i}", x["system"], x["shader"], x["core"])  # noqa: E701
+    if not L: info("No system has a shader yet", "", "Start a game, open Game, then Shader")  # noqa: E701
+elif VERB == "page":
+    title("Choose a shader"); do("s:off", "Off")  # noqa: E702
+    for n in names: do("s:" + n, n)  # noqa: E701
+else:
+    pick = ID[2:] if ID.startswith("s:") else "off"; k, _, v = SUB.partition(":")  # noqa: E702
+    todo = [L[int(v)]] if k == "one" and int(v) < len(L) else [x for x in L if ID == "off" or (x["system"] in HAND) == (v == "hand")]
+    bad = sum(not qp("shader", "set", x["core"], x["system"], pick).get("ok") for x in todo)
+    say("Some could not be changed" if bad else "Used the next time a game starts"); again()  # noqa: E702

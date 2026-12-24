@@ -1,0 +1,21 @@
+# Homelab system folder names -> RomM platform slugs (only the ones that differ).
+exclude:
+  roms:
+    single_file:
+      extensions: ["part", "txt", "nfo", "srm", "sav", "state"]
+system:
+  platforms:
+    genesis: genesis-slash-megadrive
+    megadrive: genesis-slash-megadrive
+    sfc: snes
+    famicom: famicom
+    mastersystem: sms
+    sega32x: sega32
+    gamecube: ngc
+    pcengine: tg16
+    pcenginecd: turbografx-cd
+    wonderswancolor: wonderswan-color
+    gameandwatch: g-and-w
+    virtualboy: virtualboy
+    pico8: pico-8
+    dos: dos

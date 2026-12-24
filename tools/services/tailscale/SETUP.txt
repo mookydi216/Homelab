@@ -1,0 +1,11 @@
+Tailscale (private VPN for big files away from home) - no sudo needed, runs in Docker with the kernel tun device.
+
+  mkdir -p ~/services/tailscale && cp docker-compose.yml ~/services/tailscale/ && cd ~/services/tailscale
+  mkdir -p state run && docker compose up -d
+  docker exec tailscale tailscale up --hostname=$(hostname) --accept-dns=false
+      -> open the https://login.tailscale.com/a/... link it prints, sign in, Connect.
+  Host CLI (read-only status): download the static "tailscale" binary from https://pkgs.tailscale.com/stable/ into
+  ~/.local/lib/tailscale/ and a wrapper ~/.local/bin/tailscale that runs it with --socket=~/services/tailscale/run/tailscaled.sock
+  (the Homelab agent uses `tailscale status --json`; set tailscale_url = "auto" in its config.toml).
+  Phone: install the Tailscale app, same account. Admin console (https://login.tailscale.com/admin/machines):
+  "Disable key expiry" on this server so it never logs out.

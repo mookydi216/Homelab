@@ -1,0 +1,16 @@
+<resources>
+    <string name="app_name">Homelab</string>
+    <string name="widget_status_desc">Server status: online, CPU, memory, disk, alerts</string>
+    <string name="widget_quick_desc">Quick actions: wake, sleep, files, Claude (choose them in Settings)</string>
+    <string name="widget_continue_desc">The book, audiobook or film you were last on</string>
+    <string name="widget_downloads_desc">How far the downloads are</string>
+    <string name="widget_health_desc">Disk, memory and alerts of your server</string>
+    <string name="widget_alerts_desc">How many alerts your servers have</string>
+    <string name="shortcut_ask">Ask Homelab</string>
+    <string name="shortcut_tor">Tor browser</string>
+    <string name="shortcut_wakepc">Wake gaming PC</string>
+    <string name="recall_accessibility_name">Homelab screen recall</string>
+    <string name="recall_accessibility_description">Takes a screenshot when the screen changes (at most every 10 seconds, only while the phone is unlocked) and notes which app is open, for Screen recall on your Homelab server. Pictures go only to your own server over home Wi-Fi or Tailscale. Banking and password screens stay black. Pause it or skip apps in Homelab > Screen recall.</string>
+    <string name="sky_wallpaper_desc">The Homelab sky: your picked sky and colours, moving slowly</string>
+    <string name="sky_wallpaper_label">Homelab sky</string>
+</resources>

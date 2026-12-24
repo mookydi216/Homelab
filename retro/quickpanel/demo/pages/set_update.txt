@@ -1,0 +1,4 @@
+TITLE	Updates
+I	Quick panel	24.12.2026	Looked 2 h ago
+A	look	Look for updates
+W	autoupdate	Install by itself	1	Looks on GitHub once a day

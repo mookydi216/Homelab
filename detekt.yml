@@ -1,0 +1,50 @@
+# Kotlin lint for the phone, watch and Watch Finder apps (CI: detekt with detekt-baseline.xml).
+# Built on detekt's defaults; the rules below are style choices this code makes on purpose
+# (Compose functions are long and PascalCase, UI code is full of sizes and colours, best-effort
+# network code catches broadly). The potential-bugs rules all stay on.
+complexity:
+  LongMethod:
+    active: false
+  LongParameterList:
+    active: false
+  CyclomaticComplexMethod:
+    active: false
+  NestedBlockDepth:
+    active: false
+  TooManyFunctions:
+    active: false
+  LargeClass:
+    active: false
+  ComplexCondition:
+    active: false
+style:
+  MagicNumber:
+    active: false
+  MaxLineLength:
+    maxLineLength: 180
+  ReturnCount:
+    active: false
+  WildcardImport:
+    active: false
+  UseCheckOrError:
+    active: false
+  ThrowsCount:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
+  DestructuringDeclarationWithTooManyEntries:
+    active: false
+naming:
+  FunctionNaming:
+    ignoreAnnotated: ['Composable']
+  TopLevelPropertyNaming:
+    active: false
+  MatchingDeclarationName:
+    active: false
+exceptions:
+  TooGenericExceptionCaught:
+    active: false
+  SwallowedException:
+    active: false
+  TooGenericExceptionThrown:
+    active: false

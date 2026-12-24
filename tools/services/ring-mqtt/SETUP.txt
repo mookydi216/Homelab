@@ -1,0 +1,11 @@
+Ring doorbell / cameras (ring-mqtt -> Mosquitto -> Home Assistant + Homelab alerts and local clips).
+
+  1. Mosquitto:  mkdir -p ~/services/mosquitto && cp -r ../mosquitto/* ~/services/mosquitto/ && cd ~/services/mosquitto
+                 bash make-users.sh && docker compose up -d && python3 ha-mqtt-setup.py   (HA's MQTT integration)
+  2. ring-mqtt:  mkdir -p ~/services/ring-mqtt && cp docker-compose.yml make-config.py ~/services/ring-mqtt/ && cd ~/services/ring-mqtt
+                 python3 make-config.py && docker compose up -d
+  3. Agent:      agent.py integrations-import ~/services/integrations.env   (MQTT + RING_RTSP_*)
+  4. Owner, once: open http://<server>:55123, Ring e-mail + password, then the 2FA code. The token is kept in
+     ~/services/ring-mqtt/data/ring-state.json and renews itself.
+  Limits: Ring's own recordings ("event" stream) need a Ring Protect plan. Without it the agent records a local clip of
+  the live stream on every motion / ding (~/homelab/agent/ring-clips, 14 days). Live view: rtsp://rtsp:<pw>@<server>:8554/<id>_live.

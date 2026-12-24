@@ -1,0 +1,24 @@
+build/
+.gradle/
+.kotlin/
+.idea/
+local.properties
+*.keystore
+*.apk
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+*.db
+*.db-*
+agent/apps/
+agent/convert-work/
+*.before-*
+build-container.*
+
+# 2026-12-09: holds the token; activity log and job state are server-local
+agent/config.last-good.toml
+agent/audit/
+agent/upkeep.json
+
+# 2026-12-18: real keys of the live server
+agent/config.wifi-test.toml

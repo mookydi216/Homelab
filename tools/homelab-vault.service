@@ -1,0 +1,10 @@
+[Unit]
+Description=Homelab offline Vault downloader (Kiwix, maps, manuals, AI models, ISOs) - resumable, low priority
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/homelab/tools/vault-fetch.py
+Nice=19
+IOSchedulingClass=idle
+TimeoutStartSec=infinity

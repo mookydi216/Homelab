@@ -1,0 +1,45 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+import random, shlex, signal  # noqa: E401
+D = [Path(p) for p in ("/roms/music", "/roms2/music", "/home/ark/music")]; PF = Path("/dev/shm/qp-music")  # noqa: E702
+songs = sorted(f for d in D if d.is_dir() for f in d.rglob("*") if f.suffix.lower() in (".mp3", ".ogg", ".flac", ".m4a", ".wav", ".opus") and not f.name.startswith("._"))
+P = next(([p, *a] for p, a in (("mpv", ["--no-video", "--really-quiet", "--volume=%d"]), ("ffplay", ["-nodisp", "-autoexit", "-loglevel", "quiet", "-volume", "%d"]), ("mpg123", ["-q"]), ("cvlc", ["--play-and-exit", "-q"])) if shutil.which(p)), None)
+try: pid, name, paused = PF.read_text().split("\t"); os.killpg(int(pid), 0); pid = int(pid)  # noqa: E701,E702
+except (OSError, ValueError): pid, name, paused = 0, "", "0"  # noqa: E701
+vol = int(conf("music_vol", "40") or 40)
+
+
+def stop():
+    if pid:
+        try: os.killpg(pid, signal.SIGCONT); os.killpg(pid, signal.SIGTERM)  # noqa: E701,E702
+        except OSError: pass  # noqa: E701
+    PF.unlink() if PF.exists() else None
+
+
+def play(first=None):
+    stop(); L = songs[:]; random.shuffle(L); L = ([first] if first else []) + L  # noqa: E702
+    cmd = " ".join(shlex.quote(x % vol if "%d" in x else x) for x in P)
+    me_ = shlex.quote(str(PF)); lines = "".join(f"printf '%s\\t%s\\t0' $$ {shlex.quote(f.stem)} > {me_}; {cmd} {shlex.quote(str(f))}\n" for f in L[:200])
+    p = subprocess.Popen(["sh", "-c", lines + f"rm -f {me_}"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    time.sleep(.3); return p  # noqa: E702
+
+
+if VERB == "page":
+    if not songs: info("No songs yet", "", "Put music in the folder  music  on the SD card")  # noqa: E701
+    elif not P: info("No music player on this console", "", "Install mpv to use this")  # noqa: E701
+    else:
+        info(name or "Nothing is playing", "Paused" if paused == "1" else ""); do("toggle", "Play" if not pid or paused == "1" else "Pause")  # noqa: E702
+        if pid: do("next", "Next song"); do("stop", "Stop")  # noqa: E701,E702
+        slider("vol", "Music volume", vol, "vol", "From the next song"); head(f"{len(songs)} songs")  # noqa: E702
+        for i, s in enumerate(songs[:70]): do(f"n:{i}", s.stem)  # noqa: E701
+elif ID == "vol": conf_set("music_vol", VALUE)  # noqa: E701
+elif ID == "toggle":
+    if not pid: play()  # noqa: E701
+    else: os.killpg(pid, signal.SIGCONT if paused == "1" else signal.SIGSTOP); PF.write_text(f"{pid}\t{name}\t{int(paused != '1')}")  # noqa: E701,E702
+    again()
+elif ID == "next":
+    run("pkill", "-TERM", "-P", pid); time.sleep(.4); again()  # noqa: E702
+elif ID == "stop": stop(); again()  # noqa: E701,E702
+elif ID.startswith("n:"): play(songs[int(ID[2:])]); again()  # noqa: E701,E702

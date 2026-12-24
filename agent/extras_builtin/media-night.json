@@ -1,0 +1,14 @@
+{
+  "format": "homelab-extra/1",
+  "id": "media-night",
+  "type": "shortcuts",
+  "name": "Media night",
+  "author": "Homelab",
+  "version": "1.0",
+  "about": "Puts Transfers, Anime and the Downloaded shelf at the top of the command bar",
+  "shortcuts": [
+    "Transfers",
+    "Anime",
+    "Downloaded"
+  ]
+}

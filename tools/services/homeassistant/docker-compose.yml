@@ -1,0 +1,14 @@
+# Home Assistant - smart home hub. Web page on port 8123 (host network so it can find devices on the LAN).
+services:
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    container_name: homeassistant
+    network_mode: host
+    privileged: false
+    environment:
+      - TZ=@TZ@
+    volumes:
+      - ./config:/config
+      - /etc/localtime:/etc/localtime:ro
+      - /run/dbus:/run/dbus:ro
+    restart: unless-stopped

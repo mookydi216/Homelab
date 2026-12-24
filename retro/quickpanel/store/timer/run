@@ -1,0 +1,13 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+F = Path("/dev/shm/qp-timer")
+if VERB == "page":
+    left = float(F.read_text()) - time.time() if F.exists() else 0
+    if left > 0: info("Ready in", hm(left / 60 + 1)); do("off", "Cancel")  # noqa: E701,E702
+    for m in (3, 5, 10, 15, 20, 30, 45, 60): do(f"m:{m}", f"{m} minutes")  # noqa: E701
+elif ID == "off": F.unlink() if F.exists() else None; run("pkill", "-f", "qp-timer-wait"); again()  # noqa: E701,E702
+else:
+    run("pkill", "-f", "qp-timer-wait"); m = int(ID[2:]); F.write_text(str(time.time() + m * 60))  # noqa: E702
+    behind(f": qp-timer-wait; sleep {m * 60}; echo '{m} minutes are over'; {QP} banner 'Timer: {m} minutes are over'", "Timer"); say(f"{m} minutes from now"); again()  # noqa: E702

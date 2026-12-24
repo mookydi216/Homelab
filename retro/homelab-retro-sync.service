@@ -1,0 +1,10 @@
+[Unit]
+Description=Homelab retro-sync (saves, pushed scripts/configs, clock)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Edit this path to wherever you copied the retro/ folder on this device.
+ExecStart=/usr/bin/python3 %h/homelab-retro/retro-sync-client.py sync
+WorkingDirectory=%h/homelab-retro

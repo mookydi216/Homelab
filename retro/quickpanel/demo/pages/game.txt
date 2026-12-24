@@ -1,0 +1,12 @@
+H	Moss Kingdom
+G	game/saves	Save states	
+A	fast	Fast forward	On or off
+A	screenshot	Screenshot	
+A	menu	RetroArch menu	
+H	Picture
+G	game/shader	Shader for gba	lcd-grid
+H	Clip
+W	clip	Keep the last 30 seconds	1	To save a good moment. Uses a little battery
+A	clipsave	Save the last 30 seconds		Without sound, in the folder clips
+H	Done
+A	quit	Save and quit game		Makes a save state first

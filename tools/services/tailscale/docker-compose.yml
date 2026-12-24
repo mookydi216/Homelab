@@ -1,0 +1,31 @@
+# Tailscale - private VPN (tailnet) so the phone reaches this server away from home with full speed for big files
+# (movies, music, photos, Jellyfin, Immich), next to the Cloudflare tunnel (small/API traffic).
+#
+# Runs like a normal root install (kernel tun device "tailscale0" on the host network), but from Docker, so no sudo is
+# needed. Clients arrive from their 100.x tailnet address, so the Homelab agent treats them as remote (never as "this
+# PC"), and only ports the server already opens on the network are reachable (agent 8791, Jellyfin 8096, Immich 2283,
+# qBittorrent 8085, Radarr 7878, ...). Loopback-only things (VNC 5900, Ollama 11434) stay private.
+# Not an exit node, no subnet routes, no Funnel. The server does not use MagicDNS itself (AdGuard is the house DNS).
+#
+# First login (once):   docker exec tailscale tailscale up --hostname=<this server's name> --accept-dns=false
+#   -> it prints https://login.tailscale.com/a/xxxx : open it, sign in, "Connect". Then: docker exec tailscale tailscale status
+# Status from the host (read-only): ~/.local/bin/tailscale status   (wrapper that talks to ./run/tailscaled.sock)
+services:
+  tailscale:
+    image: tailscale/tailscale:stable
+    container_name: tailscale
+    restart: unless-stopped
+    network_mode: host
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    # tailscaled itself, not the image's "containerboot" wrapper: that one runs "tailscale up" with a 60 s limit and
+    # restarts the container (with a new login link) every minute until someone logs in.
+    entrypoint: ["tailscaled", "--state=/var/lib/tailscale/tailscaled.state", "--statedir=/var/lib/tailscale",
+                 "--socket=/var/run/tailscale/tailscaled.sock", "--tun=tailscale0"]
+    volumes:
+      - ./state:/var/lib/tailscale
+      - ./run:/var/run/tailscale
+    mem_limit: 256m

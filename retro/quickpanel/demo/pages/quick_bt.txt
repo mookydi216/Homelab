@@ -1,0 +1,8 @@
+TITLE	Bluetooth
+W	power	Bluetooth	1
+W	idle	Off when not used	1	After 5 minutes without a connection
+H	Last devices
+A	on:1	Earbuds	Connected
+A	on:2	Living room speaker	
+A	on:3	Headphones	
+A	scan	Find new devices

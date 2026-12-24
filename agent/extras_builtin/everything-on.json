@@ -1,0 +1,28 @@
+{
+  "format": "homelab-extra/1",
+  "id": "everything-on",
+  "type": "looks",
+  "name": "Everything on",
+  "author": "Homelab",
+  "version": "1.0",
+  "about": "Every look extra switched on, with duotone icons",
+  "looks": {
+    "icons": "duo",
+    "switches": {
+      "holo": true,
+      "bleed": true,
+      "coverGlow": true,
+      "livingEdge": true,
+      "liquidDock": true,
+      "bookType": true,
+      "weatherSky": true,
+      "realSky": true,
+      "lamp": true,
+      "cometBars": true,
+      "touchStars": true,
+      "bento": true,
+      "cinematic": true,
+      "constellations": true
+    }
+  }
+}

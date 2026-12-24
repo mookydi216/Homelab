@@ -1,0 +1,29 @@
+#!/bin/sh
+# Runs before /hdd and /boot mount. Full e2fsck when ext4 reports errors,
+# is not "clean", can't be read, or /etc/hdd-fsck-force exists.
+LOG=/var/log/hdd-fsck-guard.log
+DEVS="/dev/mapper/ubuntu--vg-ubuntu--lv /dev/disk/by-uuid/44e1f282-07f3-49f9-9bda-764929b32ebe"
+exec >>"$LOG" 2>&1
+echo "===== $(date -Is) boot check ====="
+worst=0
+for dev in $DEVS; do
+  [ -b "$dev" ] || { echo "$dev: missing, skipped"; continue; }
+  hdr=$(dumpe2fs -h "$dev" 2>/dev/null); need=0; why=""
+  [ -z "$hdr" ] && { need=1; why="superblock unreadable"; }
+  echo "$hdr" | grep -qE '^Filesystem state: +clean$' || { need=1; why="$why state=$(echo "$hdr" | sed -n 's/^Filesystem state: *//p')"; }
+  cnt=$(echo "$hdr" | sed -n 's/^FS Error count: *//p'); [ "${cnt:-0}" -gt 0 ] && { need=1; why="$why errors=$cnt"; }
+  [ -e /etc/hdd-fsck-force ] && { need=1; why="$why forced"; }
+  if [ $need = 1 ]; then
+    echo "$dev: running e2fsck -f -y ($why)"
+    e2fsck -f -y -C0 "$dev"; rc=$?
+    echo "$dev: e2fsck rc=$rc"
+    if [ $rc -ge 2 ]; then e2fsck -f -y "$dev"; rc=$?; echo "$dev: second pass rc=$rc"; fi
+    [ $rc -gt $worst ] && worst=$rc
+  else
+    echo "$dev: clean, no check needed"
+  fi
+done
+rm -f /etc/hdd-fsck-force
+if [ $worst -ge 4 ]; then echo "UNCORRECTED ERRORS (rc=$worst)"; echo "HDD fsck left uncorrected errors - see $LOG" > /etc/motd.d/hdd-fsck 2>/dev/null || true
+else rm -f /etc/motd.d/hdd-fsck; fi
+exit 0

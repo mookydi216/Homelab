@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Media</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{--bg:#1c1b1a;--panel:#2a2927;--panel2:#33312f;--line:#403f3b;--txt:#ece9e4;--mut:#a39f99;--acc:#c96442;--acc2:#e08a68;--bad:#d16a5a}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5;flex-wrap:wrap}
+header a,header button{color:var(--txt);text-decoration:none}
+.tabs{display:flex;gap:4px;flex:1;flex-wrap:wrap}
+.tab{background:none;border:0;color:var(--mut);padding:8px 14px;border-radius:999px;font:inherit;cursor:pointer}
+.tab.sel{background:var(--acc);color:#fff}
+.ic{background:var(--panel2);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
+main{flex:1;min-height:0;overflow:auto;padding:14px 16px 120px;max-width:1300px;width:100%;margin:0 auto}
+input.s{width:100%;max-width:420px;background:var(--panel);border:1px solid var(--line);color:var(--txt);border-radius:10px;padding:9px 12px;font:inherit;margin-bottom:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden;cursor:pointer}
+.card:hover{border-color:var(--acc)}
+.poster{aspect-ratio:2/3;background:linear-gradient(160deg,#3a3633,#262422);display:flex;align-items:center;justify-content:center;font-size:44px;color:#6d655e;position:relative;overflow:hidden}
+.poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.card .t{padding:8px 10px;font-weight:600;font-size:14px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.card .m{padding:0 10px 10px;color:var(--mut);font-size:12px}
+.folder{margin:18px 0 6px;font-weight:700;color:var(--acc2);display:flex;gap:8px;align-items:center}
+.row{display:flex;align-items:center;gap:10px;padding:9px 10px;border-radius:10px;cursor:pointer}
+.row:hover{background:var(--panel)}.row.on{background:var(--panel2);color:var(--acc2)}
+.row .n{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.row .z{color:var(--mut);font-size:12px}
+.empty{color:var(--mut);padding:30px 0;text-align:center}
+#player{position:fixed;inset:0;background:#000d;z-index:20;display:none;flex-direction:column}
+#player.show{display:flex}
+#pbar{display:flex;gap:10px;align-items:center;padding:10px 16px;color:#fff}
+#pbar b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#vid{flex:1;min-height:0;width:100%;background:#000}
+#err{color:#ffb4a8;padding:10px 16px;display:none}
+#np{position:fixed;left:0;right:0;bottom:0;background:var(--panel);border-top:1px solid var(--line);padding:8px 14px;display:none;z-index:10}
+#np.show{display:block}
+#np .l{display:flex;align-items:center;gap:12px}
+#npc{width:46px;height:46px;border-radius:8px;object-fit:cover;background:var(--panel2)}
+#npt{flex:1;min-width:0}#npt b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#npt span{color:var(--mut);font-size:12px}
+#np button{background:none;border:0;color:var(--txt);font-size:22px;cursor:pointer;padding:4px 8px}
+#np button.on{color:var(--acc2)}
+#seek{width:100%;accent-color:var(--acc)}
+.tm{color:var(--mut);font-size:12px;display:flex;justify-content:space-between}
+</style>
+</head><body>
+<header>
+  <a class="ic" id="back" href="/ui/app">&#8592;</a>
+  <div class="tabs">
+    <button class="tab" data-v="movies" id="tmovies">Movies</button>
+    <button class="tab" data-v="music" id="tmusic">Music</button>
+    <a class="tab" href="/ui/reader" id="tbooks">Books</a>
+  </div>
+  <span id="upl" class="ic"></span><button class="ic" id="addf" title="Add movies or music from this device">Upload</button>
+  <button class="ic" id="rescan" title="Look for new files">Rescan</button>
+</header>
+<main><input class="s" id="q" placeholder="Search..."><div id="out"></div></main>
+<div id="player"><div id="pbar"><button class="ic" id="pclose">&#10005; Close</button><b id="ptitle"></b></div>
+  <div id="err"></div><video id="vid" controls playsinline></video></div>
+<div id="np"><div class="l"><img id="npc" alt=""><div id="npt"><b id="npn"></b><span id="npf"></span></div>
+  <button id="prev">&#9198;</button><button id="pp">&#9654;</button><button id="next">&#9197;</button>
+  <button id="shuf" title="Shuffle">&#128256;</button><button id="rep" title="Repeat">&#128257;</button></div>
+  <input type="range" id="seek" min="0" max="1000" value="0"><div class="tm"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+  <audio id="aud"></audio></div>
+<script>
+// Movies and music from the server's library. A <video>/<audio> tag cannot send the session header, so
+// each play asks for a short-lived secret URL (/ui/m/...) that streams with seeking.
+const HLS=(()=>{try{return sessionStorage.getItem('hl_s')||''}catch(_){return ''}})();
+if(!HLS)location.replace('/');
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function signedOut(){try{sessionStorage.removeItem('hl_s');sessionStorage.removeItem('hl_a')}catch(_){}location.replace('/')}
+async function api(path,o){o=Object.assign({headers:{}},o||{});o.headers['Authorization']='Bearer '+HLS;
+  if(o.body&&!o.headers['content-type'])o.headers['content-type']='application/json';
+  const r=await fetch('/ui/api'+path,o);if(r.status===401){signedOut();throw new Error('auth')}return r}
+try{if(sessionStorage.getItem('hl_a'))$('#back').href='/ui/account'}catch(_){}
+const size=n=>n<1048576?(n/1024).toFixed(0)+' KB':n<1073741824?(n/1048576).toFixed(0)+' MB':(n/1073741824).toFixed(2)+' GB';
+const fmt=t=>{if(!isFinite(t))return'0:00';t=Math.floor(t);const h=Math.floor(t/3600),m=Math.floor(t%3600/60),s=t%60;
+  return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const store={get(k){try{return localStorage.getItem(k)}catch(_){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(_){}}};
+let kind='movies',items=[],playing=-1,queue=[],shuffle=false,repeat=false;
+
+async function load(force){
+  const r=await api('/library/'+kind+(force?'?refresh=1':''));
+  if(!r.ok){$('#out').replaceChildren(el('div','empty',r.status===403?'This account may not use '+kind+'.':'Could not load.'));return}
+  items=(await r.json()).items;draw();}
+function draw(){
+  const q=$('#q').value.trim().toLowerCase(),out=$('#out');out.replaceChildren();
+  const list=items.filter(i=>!q||(i.title+' '+i.folder).toLowerCase().includes(q));
+  if(!items.length){out.append(el('div','empty','Nothing here yet. Put '+kind+' in a library folder (config.toml [library] '+kind+' = ["D:/..."]) and press Rescan.'));return}
+  if(!list.length){out.append(el('div','empty','No match.'));return}
+  if(kind==='movies'){
+    const g=el('div','grid');
+    for(const it of list){const c=el('div','card'),p=el('div','poster','\u{1F3AC}');
+      c.append(p,el('div','t',it.title),el('div','m',it.ext.toUpperCase()+' \u00b7 '+size(it.size)+(store.get('hl_pos:'+it.id)?' \u00b7 resume':'')));
+      c.onclick=()=>playMovie(it);g.append(c)}
+    out.append(g)}
+  else{
+    queue=list;let last=null;
+    list.forEach((it,i)=>{if(it.folder!==last){last=it.folder;out.append(el('div','folder','\u{1F4C1} '+(it.folder||it.root)))}
+      const r=el('div','row'+(i===playing?' on':''));r.append(el('span',null,'\u266a'),el('div','n',it.title),el('span','z',size(it.size)));
+      r.onclick=()=>playTrack(i);out.append(r)})}}
+document.querySelectorAll('.tab[data-v]').forEach(b=>b.onclick=()=>{kind=b.dataset.v;
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('sel',x===b));playing=-1;$('#q').value='';load()});
+$('#q').oninput=draw;$('#rescan').onclick=()=>load(true);
+
+// ---- movies (the newest of this browser's place and the account's cross-device place wins)
+const vid=$('#vid');let vItem=null,posT=0;
+const movieKey=id=>'m:'+id;
+async function filmPlace(it){
+  const localMs=parseFloat(store.get('hl_pos:'+it.id)||'0')||0, localAt=parseInt(store.get('hl_posat:'+it.id)||'0',10)||0;
+  let serverMs=0,serverAt=0;
+  try{const r=await api('/media/progress/'+encodeURIComponent(movieKey(it.id)));
+    if(r.ok){const e=await r.json();serverMs=Number(e.pos_s||0)*1000;serverAt=Number(e.at||0)}}catch(_){}
+  if(serverAt>localAt&&serverMs>0){store.set('hl_pos:'+it.id,serverMs);store.set('hl_posat:'+it.id,serverAt);return serverMs}
+  return localMs;
+}
+function saveFilm(event,clearLocal){
+  if(!vItem)return;
+  const pos=vid.currentTime||0,at=Date.now();
+  store.set('hl_pos:'+vItem.id,clearLocal?'0':pos);store.set('hl_posat:'+vItem.id,at);
+  api('/media/progress',{method:'POST',body:JSON.stringify({key:movieKey(vItem.id),pos_s:pos,dur_s:vid.duration||0,event:event,at:at})}).catch(()=>{});
+}
+async function playMovie(it){
+  const r=await api('/library/movies/'+it.id+'/play',{method:'POST'});if(!r.ok){alert('Could not start it');return}
+  const j=await r.json();vItem=it;$('#ptitle').textContent=it.title;$('#err').style.display='none';
+  vid.replaceChildren();vid.src=j.url;
+  if(j.sub){const t=document.createElement('track');t.kind='subtitles';t.label='Subtitles';t.srclang='en';t.src=j.sub;t.default=true;vid.append(t)}
+  const at=await filmPlace(it);
+  vid.onloadedmetadata=()=>{if(at>5&&at<vid.duration-10)vid.currentTime=at};
+  $('#player').classList.add('show');vid.play().catch(()=>{});}
+vid.onerror=()=>{const e=$('#err');e.style.display='block';
+  e.textContent='This browser cannot play this file ('+(vItem?vItem.ext:'?')+'). Try Chrome or Edge, or convert it to mp4.'};
+vid.ontimeupdate=()=>{if(!vItem||Date.now()-posT<5000)return;posT=Date.now();saveFilm('progress',false)};
+vid.onended=()=>{saveFilm('finished',true)};
+$('#pclose').onclick=()=>{saveFilm('stop',false);vid.pause();vid.removeAttribute('src');vid.load();$('#player').classList.remove('show')};
+document.addEventListener('keydown',e=>{if(!$('#player').classList.contains('show'))return;if(e.key==='Escape')$('#pclose').click()});
+
+// ---- music
+const aud=$('#aud');
+async function playTrack(i){
+  const it=queue[i];if(!it)return;playing=i;
+  const r=await api('/library/music/'+it.id+'/play',{method:'POST'});if(!r.ok)return;const j=await r.json();
+  aud.src=j.url;aud.play().catch(()=>{});$('#np').classList.add('show');
+  $('#npn').textContent=it.title;$('#npf').textContent=it.folder||it.root;
+  $('#npc').src=j.cover||'data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27/%3E';$('#npc').style.visibility=j.cover?'visible':'hidden';
+  if('mediaSession' in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:it.title,artist:it.folder||'',artwork:j.cover?[{src:j.cover}]:[]});
+    navigator.mediaSession.setActionHandler('previoustrack',()=>step(-1));navigator.mediaSession.setActionHandler('nexttrack',()=>step(1))}
+  draw()}
+function step(d){if(!queue.length)return;let n=shuffle?Math.floor(Math.random()*queue.length):playing+d;
+  if(n>=queue.length){if(!repeat)return;n=0}if(n<0)n=queue.length-1;playTrack(n)}
+aud.onended=()=>step(1);
+aud.ontimeupdate=()=>{$('#cur').textContent=fmt(aud.currentTime);$('#dur').textContent=fmt(aud.duration);
+  if(aud.duration)$('#seek').value=Math.round(1000*aud.currentTime/aud.duration)};
+$('#seek').oninput=e=>{if(aud.duration)aud.currentTime=aud.duration*e.target.value/1000};
+aud.onplay=()=>$('#pp').innerHTML='&#10074;&#10074;';aud.onpause=()=>$('#pp').innerHTML='&#9654;';
+$('#pp').onclick=()=>aud.paused?aud.play():aud.pause();$('#prev').onclick=()=>step(-1);$('#next').onclick=()=>step(1);
+$('#shuf').onclick=e=>{shuffle=!shuffle;e.target.classList.toggle('on',shuffle)};
+$('#rep').onclick=e=>{repeat=!repeat;e.target.classList.toggle('on',repeat)};
+
+
+// Upload files into the library in 3 MB pieces (a lost connection resumes where the server stopped).
+async function uploadFiles(kind,files,say){
+  let ok=0;
+  for(const f of files){
+    let off=0,fail='';
+    while(off<f.size||f.size===0){
+      say(f.name+' - '+Math.round(off*100/Math.max(1,f.size))+'%');
+      const end=Math.min(f.size,off+3145728);
+      const r=await api('/library/'+kind+'/upload?name='+encodeURIComponent(f.name)+'&offset='+off+'&total='+f.size,
+        {method:'POST',body:f.slice(off,end),headers:{'content-type':'application/octet-stream'}});
+      if(!r.ok){try{fail=(await r.json()).detail}catch(_){fail='failed'}break}
+      const j=await r.json();off=j.done?f.size:Math.min(end,j.have);if(j.done||f.size===0)break}
+    if(fail)alert(f.name+': '+fail);else ok++}
+  say(ok?ok+' added':'');return ok}
+function pickUpload(kind,accept,after){
+  const i=document.createElement('input');i.type='file';i.multiple=true;i.accept=accept;
+  i.onchange=async()=>{const n=await uploadFiles(kind,[...i.files],m=>{$('#upl').textContent=m});if(n)after()};i.click()}
+function dropUpload(getKind,accept,after){
+  addEventListener('dragover',e=>e.preventDefault());
+  addEventListener('drop',async e=>{e.preventDefault();const ok=accept.split(',');
+    const fs=[...e.dataTransfer.files].filter(f=>ok.some(x=>f.name.toLowerCase().endsWith(x)));
+    if(fs.length&&await uploadFiles(getKind(),fs,m=>{$('#upl').textContent=m}))after()})}
+const ACC={movies:'.mp4,.m4v,.mkv,.webm,.mov,.avi,.ogv,.ts,.wmv',music:'.mp3,.flac,.m4a,.aac,.ogg,.opus,.wav,.wma'};
+$('#addf').onclick=()=>pickUpload(kind,ACC[kind],()=>load(true));
+dropUpload(()=>kind,ACC.movies+','+ACC.music,()=>load(true));
+(async()=>{
+  let lib={};try{const r=await api('/library');if(r.ok)lib=await r.json()}catch(_){}
+  $('#tmovies').hidden=!lib.movies;$('#tmusic').hidden=!lib.music;$('#tbooks').hidden=!lib.books;
+  const first=lib.movies?'tmovies':lib.music?'tmusic':null;
+  if(first)$('#'+first).click();else $('#out').replaceChildren(el('div','empty','No media libraries are set up (or this account has no access).'));
+})();
+</script>
+</body></html>

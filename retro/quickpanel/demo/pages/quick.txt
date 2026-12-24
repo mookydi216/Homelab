@@ -1,0 +1,12 @@
+H	Brightness
+S	bright		60	sun
+H	Audio
+S	volume		45	vol
+C	out	Sound goes to	0	Speaker,Headphones,Both
+A	mute	Mute or unmute
+H	Connections
+G	quick/wifi	Wi-Fi	Home
+G	quick/bt	Bluetooth	Earbuds
+W	plane	Airplane mode	0
+H	Power
+G	quick/power	Shut down or restart

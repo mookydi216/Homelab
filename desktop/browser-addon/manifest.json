@@ -1,0 +1,6 @@
+{"manifest_version": 3, "name": "Homelab Passwords", "version": "1.0", "description": "Fills in the logins from your own Homelab vault. Talks only to Homelab Desktop on this computer.",
+ "permissions": ["storage"], "host_permissions": ["http://127.0.0.1/*"],
+ "background": {"service_worker": "bg.js", "scripts": ["bg.js"]},
+ "action": {"default_popup": "popup.html", "default_title": "Homelab Passwords"},
+ "content_scripts": [{"matches": ["https://*/*", "http://localhost/*"], "js": ["fill.js"], "run_at": "document_idle", "all_frames": false}],
+ "browser_specific_settings": {"gecko": {"id": "passwords@homelab.local", "strict_min_version": "121.0"}}}

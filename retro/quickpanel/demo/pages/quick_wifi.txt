@@ -1,0 +1,10 @@
+TITLE	Wi-Fi
+W	radio	Wi-Fi	1	Off saves battery
+W	idle	Off when not used	1	After 5 minutes without a connection
+G	quick/wifi/power	Power saving	Medium strength
+W	remote	Remote services	0	Reach this console from a computer
+H	Networks
+A	drop:1	Home	Connected
+A	up:2	Phone	Saved, Good
+K	new:3	Cafe	Password, Weak
+A	scan	Search again

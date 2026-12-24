@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install Claude Code
+Comment=Installs Node.js + Claude Code onto the SD card (not the full internal OS partition)
+Exec=sh -c 'k="$1"; d="${k%/*}"; [ -f "$d/install-claude-code.sh" ] || d=$(find "$HOME" /run/media/*/* /media/*/* /storage/emulated/0 /storage/* -maxdepth 5 -iname install-claude-code.sh 2>/dev/null | head -1 | xargs -r dirname); if [ -z "$d" ] || [ ! -f "$d/install-claude-code.sh" ]; then echo "Could not find install-claude-code.sh anywhere under $HOME or a mounted SD card."; else target="${d%/*}"; echo "Installing onto: $target"; (cd "$d" && sh install-claude-code.sh "$target"); fi; echo; echo "(press enter to close this window)"; read -r _wait' sh "%k"
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;

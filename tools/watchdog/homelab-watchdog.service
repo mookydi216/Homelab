@@ -1,0 +1,7 @@
+[Unit]
+Description=Homelab watchdog (agent + OpenCode health check)
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=%h/homelab/bin/homelab-watchdog.sh

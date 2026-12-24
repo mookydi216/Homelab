@@ -1,0 +1,12 @@
+#!/bin/sh
+# Starts the Homelab agent from the HDD as usual; if /home is not there (USB HDD failed or not mounted after 60 s),
+# from the NVMe mirror instead, so the phone app, alerts and WhatsApp keep working. Logged to the journal.
+# runs as the owner (User= in the service); $HOME is their folder even when the drive behind it is missing
+H=$HOME/homelab/agent
+M=/var/lib/homelab-mirror
+i=0; while [ ! -f "$H/agent.py" ] && [ $i -lt 60 ]; do sleep 1; i=$((i+1)); done
+if [ -f "$H/agent.py" ]; then
+  cd "$H" && exec "$HOME"/.venvs/homelab-agent/bin/python "$H/agent.py"
+fi
+echo "homelab-agent-launch: /home is missing - starting from the NVMe mirror ($(cat $M/.last-mirror 2>/dev/null))" >&2
+cd "$M/agent" && exec "$M/venv/bin/python" "$M/agent/agent.py"

@@ -1,0 +1,378 @@
+# Homelab Watch agent settings. install.sh copies this to config.toml.
+# A random `token` is added on first start. Keep config.toml private (chmod 600).
+
+name = "homelab"          # what the watch calls this server
+port = 8791               # the watch connects here on your Wi-Fi (and the tunnel points here)
+
+# Access away from home: "quick" = a free Cloudflare quick tunnel (address changes on restart;
+# the watch picks up the new one automatically over Wi-Fi), "none" = home Wi-Fi only, or a fixed
+# https address if you run your own named tunnel / reverse proxy.
+tunnel = "quick"
+# Instant push alerts (UnifiedPush): the agent is its own push server at <address>/push for the phone's
+# ntfy app. false turns it off (the apps then check every 15 minutes or keep their own connection).
+push = true
+
+# Backups (restic) are easiest to set up from the phone: Manager -> Backups. Plans written here show on
+# the phone too (it can run them, not change them). Example:
+# [[backup]]
+# name = "Photos to the USB drive"
+# sources = ["cloud", "/srv/documents"]      # "cloud" = every account's cloud; "cloud:anna" = one account
+# repo = "/media/usb/homelab-backup"          # or "sftp:user@host:/path", "s3:https://...", "b2:bucket:path"
+# password = "a long password - it unlocks the backups"
+# keep = 7                                    # newest versions kept
+# schedule = "daily"                          # manual | daily | weekly | hours
+# hour = 3
+# Permanent address instead (never changes, no Wi-Fi reconnects needed):
+#   1. Cloudflare dashboard -> Zero Trust -> Networks -> Tunnels -> Create (cloudflared), copy its token
+#   2. Add a public hostname, e.g. homelab.yourdomain.com -> http://localhost:8791
+#   3. Then:
+# tunnel = "named"
+# tunnel_token = "eyJ..."
+# public_url = "https://homelab.yourdomain.com"
+# (Tailscale Funnel works too: tunnel = "https://server.your-tailnet.ts.net")
+# Tailscale as an extra, private way back (the phone tries Wi-Fi, then Tailscale, then the tunnel; video and big files are fine over it):
+#   1. Install Tailscale on this PC and your phone, same tailnet.   2. Set:
+# tailscale_url = "auto"                                  # this PC's MagicDNS name on the agent port (asked from the local `tailscale`)
+# tailscale_url = "http://mypc.your-tailnet.ts.net:8791"  # or write the address yourself ("" / "off" = not used)
+# What may go through the FREE Cloudflare tunnel (Wi-Fi and Tailscale are never limited). Comma list of kinds:
+#   books, documents, photos, audio, videos, archives, apps, disks, sync (photo/camera sync), big (any other request over 1 MB / answer over 4 MB)
+#   Default "books,documents". "none" = nothing big. Managers can change it from the phone (Auto-sync > Tunnel rules).
+# tunnel_allow = "books,documents"
+# It works next to ANY tunnel setting above.  The traffic is already end-to-end encrypted by the app channel; Tailscale adds a private path.
+
+# Alerts on the watch: the starting limits. Once a manager edits them in the phone app
+# (Manager -> Alert rules, with per-disk limits, quiet hours, email and Telegram), alerts.json wins.
+disk_alert_percent = 90
+temp_alert_c = 85
+
+# Browser web UI. Set a password and you can open the tunnel address (above) in any
+# browser, sign in, and control this PC + chat with Claude - no app needed. The watch and
+# phone keep using their own end-to-end-encrypted channel; this is a separate, password-only
+# door. Leave empty to keep the browser UI off. Change it any time:  python agent.py passwords
+# (or from a manager phone: Manager -> Passwords). The agent moves a password typed here into
+# web-password.json as a salted key at its next start, and blanks it in this file.
+# web_password = ""
+# Every web sign-in (and every desktop-app launch, and every pen connect) also needs an Approve on
+# a manager phone/watch - including a browser on this PC itself. Emergency escape hatch only
+# (if your phone and watch are both gone): let a browser ON THIS PC skip the approval.
+# web_local_skip = false
+# Cloud accounts (agent.py account) can sign in to the web UI with their own name and password and see
+# only their own files, photos, albums and shared tiles (a manager approves each sign-in, too). This
+# works even without a web_password. Set to false to allow only the web password.
+# web_accounts = true
+
+# Claude in the web UI. This service may not be logged into Claude Code (e.g. it runs as a
+# Windows SYSTEM task). Point it at a Claude-watch bridge that IS logged in, and the web UI's
+# Claude tab shows the same Claude Code sessions the watch does, over the bridge's encrypted
+# channel (its token never travels in the clear). Leave unset to use this server's own
+# "Ask Claude" instead. On Windows the bridge in WSL is reached via its LAN port-forward.
+# claude_bridge = "http://127.0.0.1:8789"
+# claude_bridge_token = "the bridge's token (from the bridge's config.toml)"
+#
+# This agent can't start the bridge itself: Windows refuses to launch WSL from the SYSTEM
+# account it runs as. With claude_bridge set, it instead polls that address and logs when the
+# bridge goes up/down, so its state shows up here instead of being a separate thing to check.
+# To actually start/keep it running, set up a Windows Scheduled Task (runs as your own user,
+# not SYSTEM - WSL requires that) with an "At log on" trigger plus a short repeating trigger
+# (e.g. every 5 min) both running: wsl.exe -d <distro> --cd "<path to claude-watch.sh's folder>"
+# -- bash -lc ./claude-watch.sh   (that command is a safe no-op if already running).
+
+# Folders the browser web UI (Files tab) can browse / download / upload. Confined like the pen:
+# ".." and symlinks can't escape a folder. Single-quoted = literal path (no backslash escaping).
+# Drop `writable` to make one read-only. If unset, a "Shared" folder next to the agent is used.
+# [[web_files]]
+# name = "Shared"
+# path = 'C:\ProgramData\HomelabAgent\files'
+# writable = true
+# [[web_files]]
+# name = "Downloads"
+# path = 'C:\Users\you\Downloads'
+# writable = true
+
+# Where the web UI Notes tab saves notes (Markdown files). Default: a "notes" folder beside the agent.
+# notes_dir = 'C:\Users\you\Documents\HomelabNotes'
+# The owner's own web UI sign-in shares the owner's notes box with the phone, watch and Find anything.
+# owner_account = "owner"
+
+# Ask Claude: Claude Code on this server (log in once with `claude` as this user).
+claude = true
+claude_cwd = "~"
+
+# Portable "pen" client (see pen/). It connects here from a borrowed computer for remote
+# desktop, files and (optionally) a terminal, and leaves nothing behind. Before first use:
+#   * set a home password:  python agent.py password
+#   * enrol the pen once from the pen's Setup (needs the password + your phone/watch Approve)
+# To connect, the pen needs its enrolled device key, the home password AND an app approval.
+#
+# Terminal for the pen. Off by default - a separate, powerful permission. When on, the pen
+# can run commands in this shell after a 'shell'-level connect (still three-factor).
+shell = false
+# shell_cmd = "/bin/bash"     # default: your login shell ($SHELL), or PowerShell on Windows
+# shell_cwd = "~"
+
+# Terminal in the phone app (Command -> Manager -> Terminal): SSH through the encrypted channel to
+# this PC's own SSH server, so the port is never opened to the internet. Managers only; the phone logs
+# in with its own key (listed under SSH keys). Change this only if your SSH server isn't on port 22.
+# ssh_port = 22
+
+# systemd services the watch/phone may start, stop and restart (failed ones always show).
+# services = ["nginx", "jellyfin", "smbd"]
+
+# Steam (gaming PC): friends online and what they play.
+#   Key: https://steamcommunity.com/dev/apikey  -- it asks for a "Domain Name": that's just a label
+#   for the key, it is NOT checked, so type anything (e.g. "localhost" or your tunnel domain).
+#   SteamID64: paste your profile URL at https://steamid.io (the 17-digit 7656119... number).
+# steam_api_key = ""
+# steam_id = "7656119..."       # your 64-bit SteamID
+
+# Web apps to check. Containers that publish TCP ports are added automatically
+# (set auto_apps = false to turn that off).
+auto_apps = true
+
+# [[apps]]
+# name = "Jellyfin"
+# url = "http://localhost:8096"
+# container = "jellyfin"      # optional: links the app to its container on the watch
+#
+# [[apps]]
+# name = "Home Assistant"
+# url = "http://localhost:8123"
+
+# Buttons on the watch. Only these commands can be run (besides Docker start/stop/restart,
+# power, and Ask Claude, which asks you before every tool it uses).
+#   run        - bash command, run as the agent's user
+#   confirm    - the watch asks "Are you sure?" first
+#   background - for programs that keep running (game servers, long jobs): start and return
+#   cwd        - working directory (default: home)
+
+# [[actions]]
+# name = "Backup now"
+# run = "~/scripts/backup.sh"
+# confirm = true
+#
+# [[actions]]
+# name = "Start Minecraft server"
+# run = "cd ~/minecraft && java -Xmx4G -jar server.jar nogui"
+# background = true
+#
+# [[actions]]
+# name = "Update containers"
+# run = "cd ~/stacks && docker compose pull && docker compose up -d"
+# confirm = true
+#
+# [[actions]]
+# name = "Disk usage"
+# run = "df -h --output=target,pcent,avail -x tmpfs -x squashfs"
+
+# Backups to watch: alert when the newest file in `path` is older than max_age_hours.
+# [[backups]]
+# name = "Photos to NAS"
+# path = "/mnt/nas/backups/photos"
+# max_age_hours = 26
+
+# Folders the pen client may browse / download / upload. File access is confined to these:
+# ".." and symlinks cannot escape a share. Read-only unless writable = true. No share = the
+# pen's file feature is off.
+# [[shares]]
+# name = "Docs"
+# path = "~/share"
+# writable = true
+#
+# [[shares]]
+# name = "Downloads"
+# path = "~/Downloads"
+# writable = false
+
+# ===========================================================================
+# Pillar 1-8 features added 2026-10. All optional and OFF unless set here.
+# ===========================================================================
+
+# --- Security & lockdown (Pillar 1) ----------------------------------------
+# Strict security (the installers ask). When true:
+#  * only phones/watches holding their OWN key can connect - each gets one when it
+#    pairs, and older pairings swap to their own key the first time the new app
+#    connects (do that BEFORE turning this on, or pair them again afterwards);
+#    the shared token above then works only on this computer itself;
+#  * in lockdown, only the manager device gets through.
+# The master control code is generated on first run and printed once to agent.log;
+# recover from lockdown with `agent.py lockdown lift` on the server, or from the
+# manager device + the master code. Revoke one device: phone app -> Manager.
+# security_enforce = false
+
+# --- User profiles & per-profile cloud (Pillars 2-3) -----------------------
+# Where each profile's private cloud lives. Put it on a roomy drive.
+# cloud_root = "D:/HomelabCloud"        # or "/mnt/data/cloud" on Linux
+# retro_root = "D:/HomelabRetro"        # ROM/save library for retro handhelds - put it on a big drive, not the system one
+# Create profiles with:  agent.py profile add <name> [view files cloud media ...]
+
+# --- Storage resilience: two-drive mirror + write-guard (Pillar 5) ---------
+# Copy selected folders to a second drive (run `agent.py mirror` on a schedule).
+# [[mirror]]
+# src = "D:/HomelabCloud"               # on the 2 TB
+# dst = "E:/Mirror/HomelabCloud"        # on the 750 GB
+#
+# Freeze writes + warn when a drive fails SMART / crosses these limits. Devices
+# in the same group freeze together (so a mirror pair stops as one). Map each
+# device name (as `agent.py` sees it via SMART) to its mount path.
+# reallocated_limit = 1
+# wear_limit = 90
+# drive_temp_limit = 60
+# drive_groups = [["/dev/sda", "/dev/sdb"]]
+# [drive_mounts]
+# "/dev/sda" = "D:/"
+# "/dev/sdb" = "E:/"
+
+# --- App self-update over the connection (Pillar 8) ------------------------
+# Point these at a built APK so phones/watches can check & download an update.
+# app_version = "1.1"
+# app_apk = "C:/Users/you/app-release.apk"
+
+# --- Antivirus (optional) --------------------------------------------------
+# New cloud files are scanned if ClamAV is installed (clamdscan/clamscan on PATH).
+# Install it to enable:  sudo apt install clamav clamav-daemon   (or winget)
+
+# Movies, music and books for the apps (Library tab): folders on this PC. The installer creates
+# Movies, Music and Books in your user folder and sets this for you; change the paths if your files live elsewhere,
+# restart the agent, then tap Rescan in the app. You can list several folders per kind.
+# [library]
+# movies = ["D:/Movies"]
+# music = ["D:/Music"]
+# books = ["D:/Books"]
+
+# --- The phone's Files tab (file manager) ------------------------------------------------------------------
+# Without this: Cloud (each account), Books / Music / Movies (above), Projects (~/projects), Retro, Downloads (~/Downloads)
+# and the Paperless inbox. Setting `roots` replaces that list; path "@cloud" = one root per account's cloud.
+# A search index of every root is rebuilt in the background (files-index.db), every `rescan_minutes`.
+# [files]
+# roots = [{name = "Cloud", path = "@cloud"}, {name = "Projects", path = "~/projects"}, {name = "Archive", path = "/mnt/big/archive", writable = false}]
+# rescan_minutes = 10
+
+# --- Big files through the free Cloudflare tunnel ---------------------------------------------------------
+# Off by default: photos, archives and big files only travel over the home Wi-Fi or Tailscale (Cloudflare's free tunnel is for
+# small requests). "on" lets them use the tunnel too (a manager phone can flip it). VIDEOS AND VIDEO STREAMING ARE BLOCKED EITHER WAY.
+# tunnel_heavy = "off"
+
+# --- Wi-Fi fast-sync (optional, off by default) ------------------------------
+# A phone on the same Wi-Fi keeps one TCP connection to this PC instead of a new HTTPS request per call. The same
+# encrypted envelopes travel over it, so nothing about the security changes. Open this port to your LAN only.
+# [lansock]
+# enabled = true
+# port = 8789
+
+# --- Meshtastic MQTT uplink (optional, off by default) ----------------------------------------------------
+# Lets an always-on gateway node (e.g. a Lilygo T3S3 on Wi-Fi power, not a BLE-only battery card) feed the
+# whole personal mesh into the mesh hub continuously, instead of only when a phone is BLE-connected to one
+# card. Point the gateway node's own MQTT module (Meshtastic app -> Module Config -> MQTT) at this broker,
+# leave "Encrypted" OFF (so it uploads already-decrypted packets - this bridge never needs your channel key),
+# and set its "Root Topic" to match topic_root below. See agent/mesh_mqtt_bridge.py for how this works.
+# [mesh_mqtt]
+# enabled = true
+# host = "127.0.0.1"   # a local Mosquitto on this PC - set up your own broker, address, and credentials
+# port = 1883
+# username = ""
+# password = ""
+# tls = false
+# topic_root = "msh"
+
+# --- Mesh: your own nodes, sending through a USB radio (optional) -----------------------------------------
+# my_nodes: your own Meshtastic nodes ("!a1b2c3d4" ids as the Meshtastic app shows them), so the watch's
+# "My T1000-E" card and the web UI can pick them out. A node the T1000 Companion app marks as its own counts
+# by itself, and so does a radio on USB (mesh_serial_bridge.py). radio_port: the bridge's localhost command
+# port (POST /v1/mesh/send uses it for Meshtastic channels and DMs; the secret is mesh-radio-token.txt).
+# [mesh]
+# my_nodes = []
+# radio_port = 8796
+
+# --- OpenCode bridge (optional) ---------------------------------------------------------------------------
+# preferred_model is used by the phone/watch AI chat. The media-list importer's automatic cloud fallback uses
+# its own free model instead, so pasted lists never consume the model chosen for coding/chat.
+# [opencode]
+# preferred_model = "opencode/big-pickle"
+# media_import_model = "opencode/opencode-go"   # blank = the built-in free fallback
+
+# --- AI-assisted reading plan for the phone's listen-to-your-book feature (optional) ------------------------
+# Tags which paragraphs to skip (front matter) and which are male/female dialogue, once per book, using a
+# local LLM through Ollama (https://ollama.com - install it, then e.g. `ollama pull llama3.2:3b`). Off
+# automatically if Ollama isn't reachable; the app just uses its own on-device heuristic instead - nothing
+# breaks without this. ollama_url can point at another machine on your LAN if this PC is tight on disk/CPU
+# (checked on the owner's own PC while building this: a small/full SSD may not have room for a model).
+# [reading_plan]
+# model = "llama3.2:3b"
+# ollama_url = "http://127.0.0.1:11434"
+
+# --- Sandboxes: throw-away Linux containers with a terminal in the web UI (needs Docker) -------------------
+# Accounts need the `sandbox` switch. No network, read-only, capped memory/CPU/processes, deleted after the time is up.
+# [sandbox]
+# images = ["alpine:3.20", "debian:12-slim", "python:3.12-slim"]
+# max = 4                 # at most this many at once
+# max_minutes = 60
+# allow_network = false   # true lets the person starting one choose "network on"
+
+# Screens (agent/routes_screen.py). pc/vm/browser stay on this server; the gaming PC is opt-in.
+# The paired [gaming_pc] host is used unless gaming_vnc_host is set. Install tools/gaming-pc/screen-setup.ps1
+# on the Windows PC, set a VNC password there, put the same password below, then restart the agent.
+# Moonlight/Sunshine is still the fast game stream; this VNC source is the desktop view/control option.
+
+# RomM (optional ROM library manager). Configure in integrations.json (kind "romm") or env vars:
+# ROMM_URL=http://127.0.0.1:8085  ROMM_TOKEN=... (or ROMM_API_KEY / ROMM_USER+ROMM_PASSWORD)
+# RomM manages metadata/library; Homelab still serves ROM/save files to handhelds via /v1/retro/*.
+
+# Questarr-style modern PC games catalog is stored locally in pc-games.json (no extra service required).
+# Save sync uses existing game_save_bridge (game-saves.json) and retro save slots.
+# [screen]
+# vnc_port = 5900
+# vnc_password = "server-desktop-password"
+# gaming_vnc_host = "192.168.1.159"
+# gaming_vnc_port = 5900
+# gaming_vnc_password = "gaming-pc-vnc-password"
+# browser_port = 5912
+
+# 2026-11-30: Tor Browser in its own small Docker container, with a Screens chip, live view/tap control and
+# links saved on this server. Build it once with: docker build -t homelab-tor-browser:16.0.4 tools/services/tor-browser
+# [tor_browser]
+# port = 5913                          # loopback VNC port used by the phone's Screens page
+# socks = 9150                         # the browser's own Tor SOCKS port (loopback only)
+# image = "homelab-tor-browser:16.0.4"
+# download_dir = "/home/YOUR-USER/Downloads/Tor Browser"   # files, pages and bookmarks; never a media library
+
+# Linux test machine behind the Screens page. Change ssh_port if 2222 is already taken on this server.
+# [vm]
+# port = 5911
+# ssh_port = 2223
+# web_port = 8088
+
+# Gaming PC (gaming_pc.py, tools/gaming-pc/ on the PC). Everything is set from the phone (Server > Gaming PC);
+# these only pre-fill the address of a new install. Auto-sleep, idle minutes and the energy estimate live in gaming-pc.json.
+# [gaming_pc]
+# host = "192.168.1.50"
+# mac = "aa:bb:cc:dd:ee:ff"   # the PC's CABLE network card (Wake-on-LAN)
+
+# AI subtitles made on the gaming PC's GPU (autosubs.py). Switches are in the phone (Library > Subtitles > AI subtitles).
+# [autosubs]
+# whisper_model = "Systran/faster-whisper-large-v3"
+# translate_model = "gemma3:12b"
+# cpu_fallback = false        # true: when the PC is off, use the "tiny" model on this server (slow, no translation)
+
+# Post-import media quality (media_normalize.py). New anime/series files in these roots are slowly
+# re-encoded to 1080p H.264 CRF 24 after Sonarr imports them; only the LIBRARY copy is replaced, so
+# qBittorrent keeps seeding the original torrent data. One file at a time, ionice/nice, 1-4 threads.
+# Files already H.264/<=1080p and <= 8 Mbps are left alone. A result is installed only after ffprobe
+# confirms the same length, h264, <=1080p and a smaller file. Titles added with the phone's
+# "Higher quality" switch get a `.homelab-hq` marker in their folder and are never compacted.
+# [media_normalize]
+# enabled = true
+# roots = ["/home/user/TV", "/home/user/Videos/TV Shows", "/home/user/Movies", "/home/user/Videos/Movies"]
+# height = 1080
+# crf = 24
+# threads = 2
+# min_bytes = 629145600          # ignore files under 600 MB
+# max_video_bps = 8000000        # already small enough: do not re-encode
+# settle_seconds = 900           # do not touch a file changed in the last 15 minutes
+# timeout = 18000                # ffmpeg timeout per file (5 hours)
+
+# PC games for handhelds: an AI agent (OpenCode, free cloud models, downloaded by itself) follows the instructions of each
+# PortMaster port and puts your game's files in place. It runs in a sandbox with only that game and that port in it. File
+# names and the port's instructions go to OpenCode's cloud. Without this, only ports that want everything in "gamedata" work.
+# [port_agent]
+# enabled = true
+# models = ["big-pickle", "deepseek-v4.1-flash-free"]

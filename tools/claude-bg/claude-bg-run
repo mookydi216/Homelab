@@ -1,0 +1,18 @@
+#!/bin/bash
+# Runs inside claude-bg@<name>.service (tmux socket "claude-<name>"). <name>:
+#   last         -> the newest conversation started in ~ (claude --continue)
+#   resume-<id>  -> that conversation (claude --resume <id>)
+#   anything else (new, new-1830...) -> a new conversation
+# All with Remote Control, so they also show in the Claude app / claude.ai/code.
+export PATH="$HOME/.local/bin:/usr/local/bin:/usr/bin:/bin"
+cd "$HOME"
+case "$1" in
+  last)      exec /usr/local/bin/claude --continue --remote-control "$(hostname) last session" ;;
+  resume-*)  id="${1#resume-}"
+             # resume in the folder the conversation ran in (claude --resume only finds it from there)
+             f=$(ls "$HOME"/.claude/projects/*/"$id".jsonl 2>/dev/null | head -1)
+             d=$(grep -m1 -o '"cwd":"[^"]*"' "$f" 2>/dev/null | cut -d'"' -f4)
+             [ -n "$d" ] && [ -d "$d" ] && cd "$d"
+             exec /usr/local/bin/claude --resume "$id" --remote-control "$(hostname) ${id:0:8}" ;;
+  *)         exec /usr/local/bin/claude --remote-control "$(hostname) $1" ;;
+esac

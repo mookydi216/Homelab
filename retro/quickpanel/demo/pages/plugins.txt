@@ -1,0 +1,10 @@
+B	p:store	Plugin store	shop
+B	p:a	Shaders by Dave	drop
+B	p:b	Colours	sun
+B	p:c	Play time	clk
+B	p:d	Achievements	cup
+B	p:e	Music	mus
+B	p:f	Screenshots	cam
+B	p:g	Save backups	save
+B	p:h	Button changer	key
+B	p:i	Cheats	code

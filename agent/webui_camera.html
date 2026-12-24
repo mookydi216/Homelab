@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Camera</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{--bg:#1c1b1a;--panel:#2a2927;--panel2:#33312f;--line:#403f3b;--txt:#ece9e4;--mut:#a39f99;--acc:#c96442;--acc2:#e08a68}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header a,.ic{color:var(--txt);text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
+.sel,.pri{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}
+.grow{flex:1}#st{color:var(--mut);font-size:13px}
+main{flex:1;min-height:0;overflow:auto;padding:14px 16px;max-width:1200px;width:100%;margin:0 auto}
+#live{display:none}#live.show{display:block}
+#frame{width:100%;max-height:62vh;object-fit:contain;background:#000;border-radius:12px;display:block}
+.bar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0;align-items:center}
+.shutter{font-size:18px;padding:12px 26px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px}
+.th{position:relative;aspect-ratio:1;background:var(--panel);border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer}
+.th img{width:100%;height:100%;object-fit:cover}.th.on{border-color:var(--acc2)}
+.th span{position:absolute;left:4px;bottom:4px;background:#000a;border-radius:6px;padding:1px 6px;font-size:11px}
+.th b{position:absolute;right:6px;top:4px;color:var(--acc2);font-size:18px}
+.empty{color:var(--mut);padding:30px 0;text-align:center}
+select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:7px}
+</style></head><body>
+<header><a id="back" href="/ui/app">&#8592;</a><b>Camera</b><span id="model" class="grow"></span><span id="st"></span>
+  <button class="ic sel" id="tl">Live view</button><button class="ic" id="tp">Photos</button></header>
+<main>
+  <div id="msg" class="empty">Connecting to the camera...</div>
+  <div id="live"><img id="frame" alt="">
+    <div class="bar"><button class="ic pri shutter" id="shot">&#128247; Take picture</button>
+      <button class="ic" id="af">Autofocus</button>
+      <button class="ic" data-f="near" data-s="3">&#171;</button><button class="ic" data-f="near" data-s="1">&lsaquo;</button>
+      <button class="ic" data-f="far" data-s="1">&rsaquo;</button><button class="ic" data-f="far" data-s="3">&#187;</button>
+      <span class="grow"></span><button class="ic" id="pause">Pause</button></div></div>
+  <div id="photos" hidden>
+    <div class="bar"><button class="ic" id="reload">Refresh</button><button class="ic" id="all">Select all</button><span id="cnt" class="grow"></span>
+      <button class="ic pri" id="dl">Save to my cloud</button>
+      <select id="mode"><option value="mean">Stack: average (less noise)</option><option value="median">Stack: median (remove movers)</option><option value="lighten">Stack: lighten (star trails)</option><option value="darken">Stack: darken</option></select>
+      <button class="ic" id="stk">Stack selected</button></div>
+    <div class="grid" id="grid"></div></div>
+</main>
+<script>
+const HLS=(()=>{try{return sessionStorage.getItem('hl_s')||''}catch(_){return ''}})();
+if(!HLS)location.replace('/');
+const $=s=>document.querySelector(s);
+function signedOut(){try{sessionStorage.removeItem('hl_s');sessionStorage.removeItem('hl_a')}catch(_){}location.replace('/')}
+async function api(path,o){o=Object.assign({headers:{}},o||{});o.headers['Authorization']='Bearer '+HLS;
+  if(o.body&&!o.headers['content-type'])o.headers['content-type']='application/json';
+  const r=await fetch('/ui/api'+path,o);if(r.status===401){signedOut();throw new Error('auth')}return r}
+try{if(sessionStorage.getItem('hl_a'))$('#back').href='/ui/account'}catch(_){}
+const post=(p,b)=>api(p,{method:'POST',body:JSON.stringify(b||{})});
+const say=t=>{$('#st').textContent=t;if(t)setTimeout(()=>{if($('#st').textContent===t)$('#st').textContent=''},4000)};
+async function fail(r,d){let m='';try{m=(await r.json()).detail}catch(_){}say(m||d)}
+let tab='live',paused=false,files=[],sel=new Set(),liveRun=false;
+function show(t){tab=t;$('#live').classList.toggle('show',t==='live');$('#photos').hidden=t!=='photos';
+  $('#tl').classList.toggle('sel',t==='live');$('#tp').classList.toggle('sel',t==='photos');
+  if(t==='live')loop();else loadFiles()}
+async function loop(){if(liveRun)return;liveRun=true;let last='';
+  while(tab==='live'&&!paused){
+    try{const r=await api('/camera/live');if(r.ok){const u=URL.createObjectURL(await r.blob());$('#frame').src=u;if(last)URL.revokeObjectURL(last);last=u;
+        $('#st').textContent=''}else{await fail(r,'No live view');await new Promise(z=>setTimeout(z,2500))}}
+    catch(e){await new Promise(z=>setTimeout(z,2500))}}
+  liveRun=false}
+$('#pause').onclick=()=>{paused=!paused;$('#pause').textContent=paused?'Resume':'Pause';if(!paused)loop()};
+$('#shot').onclick=async()=>{const r=await post('/camera/shutter');say(r.ok?'Picture taken':'');if(!r.ok)fail(r,'Failed')};
+$('#af').onclick=async()=>{const r=await post('/camera/focus',{do:'auto'});if(!r.ok)fail(r,'Failed')};
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=async()=>{const r=await post('/camera/focus',{do:b.dataset.f,step:+b.dataset.s});if(!r.ok)fail(r,'Failed')});
+async function loadFiles(){
+  const r=await api('/camera/files');if(!r.ok){fail(r,'Could not read the camera');return}
+  files=(await r.json()).files.reverse();sel.clear();drawGrid()}
+function drawGrid(){const g=$('#grid');g.replaceChildren();
+  if(!files.length){g.innerHTML='<div class="empty">No pictures on the camera.</div>'}
+  files.forEach(f=>{const d=document.createElement('div');d.className='th'+(sel.has(f.id)?' on':'');
+    const im=document.createElement('img');im.loading='lazy';im.alt=f.name;d.append(im);
+    const sp=document.createElement('span');sp.textContent=f.name+' · '+(f.size/1048576).toFixed(1)+' MB';d.append(sp);
+    if(sel.has(f.id)){const b=document.createElement('b');b.textContent='✓';d.append(b)}
+    d.onclick=()=>{sel.has(f.id)?sel.delete(f.id):sel.add(f.id);drawGrid()};g.append(d);
+    thumb(f.id).then(u=>{if(u)im.src=u})});
+  $('#cnt').textContent=sel.size?sel.size+' selected':files.length+' pictures'}
+const thumbs=new Map();
+async function thumb(id){if(thumbs.has(id))return thumbs.get(id);
+  try{const r=await api('/camera/thumb/'+id);if(r.ok){const u=URL.createObjectURL(await r.blob());thumbs.set(id,u);return u}}catch(_){}return null}
+$('#reload').onclick=loadFiles;$('#all').onclick=()=>{files.forEach(f=>sel.add(f.id));drawGrid()};
+$('#dl').onclick=async()=>{if(!sel.size)return say('Pick some pictures first');say('Saving...');
+  const r=await post('/camera/download',{ids:[...sel]});if(!r.ok)return fail(r,'Failed');const j=await r.json();
+  say('Saved '+j.saved.length+(j.failed.length?', '+j.failed.length+' failed':'')+' to Camera/ in your cloud')};
+$('#stk').onclick=async()=>{if(sel.size<2)return say('Pick 2 or more JPEG pictures');say('Stacking...');
+  const r=await post('/camera/stack',{ids:[...sel],mode:$('#mode').value});if(!r.ok)return fail(r,'Failed');
+  const j=await r.json();say('Stacked into '+j.dst)};
+$('#tl').onclick=()=>show('live');$('#tp').onclick=()=>show('photos');
+(async()=>{const r=await api('/camera');
+  if(r.status===403){$('#msg').textContent='This account may not use the camera.';return}
+  const j=r.ok?await r.json():{};
+  if(!j.installed||!j.connected){$('#msg').textContent=j.hint||'The camera is not reachable.';return}
+  $('#model').textContent=j.model;$('#msg').hidden=true;show('live')})();
+</script></body></html>

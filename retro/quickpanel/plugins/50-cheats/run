@@ -1,0 +1,29 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+import urllib.parse, urllib.request  # noqa: E401
+p = playing()
+SYS = {"nes": "Nintendo - Nintendo Entertainment System", "famicom": "Nintendo - Nintendo Entertainment System", "snes": "Nintendo - Super Nintendo Entertainment System", "sfc": "Nintendo - Super Nintendo Entertainment System", "gb": "Nintendo - Game Boy", "gbc": "Nintendo - Game Boy Color", "gba": "Nintendo - Game Boy Advance", "n64": "Nintendo - Nintendo 64", "nds": "Nintendo - Nintendo DS", "megadrive": "Sega - Mega Drive - Genesis", "genesis": "Sega - Mega Drive - Genesis", "mastersystem": "Sega - Master System - Mark III", "gamegear": "Sega - Game Gear", "segacd": "Sega - Mega-CD - Sega CD", "psx": "Sony - PlayStation", "pcengine": "NEC - PC Engine - TurboGrafx 16", "atari2600": "Atari - 2600"}
+if not p.get("retroarch") or not p.get("core_name"):
+    if VERB == "page": info("Start a RetroArch game first")  # noqa: E701
+    sys.exit(0)
+f = Path(p["config"]).parent / "cheats" / p["core_name"] / (Path(p["rom"]).stem + ".cht"); n = int(cfg_get(f, "cheats") or 0)  # noqa: E702
+if VERB == "page":
+    if not n: do("get", "Get cheats for this game", "", "From the free libretro list on the internet")  # noqa: E701
+    for i in range(min(n, 80)): switch(f"c:{i}", cfg_get(f, f"cheat{i}_desc") or f"Cheat {i + 1}", cfg_get(f, f"cheat{i}_enable") == "true")  # noqa: E701
+    if n: info("From the next start of the game", "", "Cheats can spoil a save. Make a save state first."); do("del", "Remove these cheats")  # noqa: E701,E702
+elif ID == "get":
+    s = SYS.get(p.get("system", "")); C = client(); stem = Path(p["rom"]).stem  # noqa: E702
+    if not s: say("There is no cheat list for this system")  # noqa: E701
+    else:
+        try:
+            with urllib.request.urlopen("https://api.github.com/repos/libretro/libretro-database/git/trees/master:" + urllib.parse.quote("cht/" + s, safe=""), timeout=20) as r: L = [x["path"] for x in json.load(r)["tree"]]  # noqa: E701
+            w = C.norm_title(stem); m = [x for x in L if C.norm_title(Path(x).stem) == w or x == stem + ".cht"]
+            if not m: say("No cheats were found for this game")  # noqa: E701
+            else:
+                with urllib.request.urlopen("https://raw.githubusercontent.com/libretro/libretro-database/master/" + urllib.parse.quote(f"cht/{s}/{sorted(m, key=len)[0]}"), timeout=20) as r: t = r.read(2_000_000).decode("utf-8", "replace")  # noqa: E701
+                f.parent.mkdir(parents=True, exist_ok=True); f.write_text(re.sub(r"(cheat\d+_enable\s*=\s*)\S+", r"\1false", t)); cfg_set(Path(p["config"]) / p["core_name"] / (stem + ".cfg"), "apply_cheats_after_load", "true"); say("Got them. Pick what you want."); again()  # noqa: E702
+        except (OSError, ValueError, KeyError) as e: say(f"The cheat list can't be reached ({type(e).__name__})")  # noqa: E701
+elif ID == "del": f.unlink(); again()  # noqa: E701,E702
+elif ID.startswith("c:"): cfg_set(f, f"cheat{ID[2:]}_enable", "true" if VALUE == "1" else "false")  # noqa: E701

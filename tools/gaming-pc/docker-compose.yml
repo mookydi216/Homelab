@@ -1,0 +1,37 @@
+# AI helpers on the gaming PC's GPU (Docker Desktop with the WSL 2 engine, NVIDIA driver installed).
+# The installer copies this to C:\ProgramData\HomelabPCHelper\ai and runs `docker compose up -d`.
+# The Windows firewall rules the installer makes let only the home network reach these ports.
+name: homelab-gpu
+
+services:
+  # Immich face / search / OCR models for the server's Immich (Immich tries this first, its own container second)
+  immich-machine-learning:
+    image: ghcr.io/immich-app/immich-machine-learning:${IMMICH_VERSION:-v3}-cuda
+    container_name: homelab-immich-ml
+    ports: ["3003:3003"]
+    volumes: ["immich-model-cache:/cache"]
+    environment:
+      MACHINE_LEARNING_MODEL_TTL: "600"   # unload the models after 10 idle minutes (VRAM back for games)
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+    restart: unless-stopped
+
+  # faster-whisper speech to text (OpenAI-style /v1/audio/transcriptions) for the server's AI subtitles
+  whisper:
+    image: ghcr.io/speaches-ai/speaches:latest-cuda
+    container_name: homelab-whisper
+    ports: ["8000:8000"]
+    volumes: ["whisper-hf-cache:/home/ubuntu/.cache/huggingface/hub"]
+    environment:
+      STT_MODEL_TTL: "300"
+    deploy:
+      resources:
+        reservations:
+          devices: [{driver: nvidia, count: 1, capabilities: [gpu]}]
+    restart: unless-stopped
+
+volumes:
+  immich-model-cache:
+  whisper-hf-cache:

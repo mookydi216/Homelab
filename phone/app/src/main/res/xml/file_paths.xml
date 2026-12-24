@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Files (2.60): only the app's "open" cache folder is ever shared with other apps -->
+<paths>
+    <cache-path name="open" path="open/" />
+</paths>

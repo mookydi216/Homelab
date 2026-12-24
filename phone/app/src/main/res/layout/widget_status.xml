@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/w_root"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
+    android:background="@drawable/widget_bg" android:padding="12dp">
+    <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#FFECEEF1" android:textSize="15sp" android:textStyle="bold" android:maxLines="1" android:text="Homelab" />
+    <TextView android:id="@+id/w_state" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#FF3ECF8E" android:textSize="12sp" android:maxLines="1" android:text="…" />
+    <TextView android:id="@+id/w_meters" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" android:fontFamily="monospace" android:textColor="#FFECEEF1" android:textSize="12sp"
+        android:maxLines="3" android:text="" />
+    <TextView android:id="@+id/w_alerts" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:layout_marginTop="2dp" android:textColor="#FFF5A524" android:textSize="12sp" android:maxLines="1" android:text="" />
+    <TextView android:id="@+id/w_updated" android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:textColor="#FF98A0AA" android:textSize="10sp" android:maxLines="1" android:text="" />
+</LinearLayout>

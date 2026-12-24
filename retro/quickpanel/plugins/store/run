@@ -1,0 +1,26 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+HERE = ROOT / "plugins"; ST = ROOT / "store"; A = sorted(d for d in ST.iterdir() if (d / "about").exists()) if ST.is_dir() else []  # noqa: E702
+def ab(d): return ((d / "about").read_text().rstrip("\n").split("\t") + ["", ""])[:3]  # noqa: E302,E704
+hid = [x for x in conf("hidden").strip(",").split(",") if x]
+if VERB == "page":
+    head("From your server")
+    for d in A: do("get:" + d.name, ab(d)[0], "Remove" if (HERE / d.name).exists() else "Get", ab(d)[2])  # noqa: E701
+    if not A: info("Nothing new right now")  # noqa: E701
+    do("update", "Look for updates", "", "Happens by itself as well"); head("Show in the list")  # noqa: E702
+    for d in sorted(HERE.iterdir()):
+        if (d / "about").exists() and not d.name.startswith("_") and d.name != "store": switch("on:" + d.name, ab(d)[0], d.name not in hid)  # noqa: E701
+elif ID.startswith("get:"):
+    n = Path(ID[4:]).name; s = ST / n; d = HERE / n  # noqa: E702
+    if d.exists() and s.exists(): shutil.rmtree(d); say("Removed")  # noqa: E701,E702
+    elif s.exists(): shutil.copytree(s, d); (d / "run").chmod(0o755); say("Ready, it is in the plugin list")  # noqa: E701,E702
+    again()
+elif ID == "update":
+    # the Homelab's copy first (if there is one), then GitHub; the panel restarts by itself when something newer came
+    import shlex
+    sync = f"python3 {shlex.quote(str(RETRO / 'retro-sync-client.py'))} sync >/dev/null 2>&1; " if RETRO else ""
+    behind(f"({sync}touch /dev/shm/quickpanel.look; sudo -n systemctl start quickpanel-update.service)", "The panel is up to date"); say("Looking. The bell tells you when it is done")  # noqa: E702
+elif ID.startswith("on:"):
+    n = ID[3:]; hid = [x for x in hid if x != n] + ([] if VALUE == "1" else [n]); conf_set("hidden", "," + ",".join(hid) + "," if hid else "")  # noqa: E702

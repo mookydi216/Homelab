@@ -1,0 +1,77 @@
+# Prowlarr + Radarr (+ Sonarr / Lidarr, off by default to save RAM) - automatic movie / TV / music downloads.
+#
+#   Prowlarr  :9696  torrent indexers (search sites), pushed to the apps below by itself (Settings > Apps)
+#   Radarr    :7878  movies -> qBittorrent category "movies" (~/Downloads/torrents/movies) -> copied, renamed into ~/Movies
+#                    (Jellyfin's Movies library picks them up)
+#   Sonarr    :8989  TV     -> category "tv"    (~/Downloads/torrents/tv)    -> ~/TV        [profile "extra"]
+#   Lidarr    :8686  music  -> category "music" (~/Downloads/torrents/music) -> ~/Music     [profile "extra"]
+#
+# Normal start: docker compose up -d                 (Prowlarr + Radarr)
+# With TV/music too: docker compose --profile extra up -d      Stop them again: docker compose stop sonarr lidarr
+# Logins: the user you chose (forms login, password in ~/services/credentials.txt); API keys in ~/services/integrations.env.
+# The downloads mount uses the same path as in qBittorrent (/downloads), so no "remote path mapping" is needed.
+# Readarr (books) is retired upstream; LazyLibrarian replaces it:
+#   LazyLibrarian :5299  e-books + audiobooks -> qBittorrent categories "lazylibrarian-ebook" / "lazylibrarian-audio"
+#                  -> imported into ~/Books (e-books) and ~/Books/Audiobooks; the agent's download sorter leaves those alone
+x-common: &common
+  restart: unless-stopped
+  environment:
+    - PUID=1000
+    - PGID=1000
+    - TZ=Europe/Lisbon
+
+services:
+  prowlarr:
+    <<: *common
+    image: lscr.io/linuxserver/prowlarr:latest
+    container_name: prowlarr
+    network_mode: "container:gluetun"
+    volumes:
+      - ./prowlarr:/config
+    mem_limit: 384m
+
+  radarr:
+    <<: *common
+    image: lscr.io/linuxserver/radarr:latest
+    container_name: radarr
+    network_mode: "container:gluetun"
+    volumes:
+      - ./radarr:/config
+      - ${HOME}/Downloads/torrents:/downloads
+      - ${HOME}/Movies:/movies
+    mem_limit: 512m
+
+  sonarr:
+    <<: *common
+    image: lscr.io/linuxserver/sonarr:latest
+    container_name: sonarr
+    network_mode: "container:gluetun"
+    profiles: ["extra"]
+    volumes:
+      - ./sonarr:/config
+      - ${HOME}/Downloads/torrents:/downloads
+      - ${HOME}/TV:/tv
+    mem_limit: 512m
+
+  lidarr:
+    <<: *common
+    image: lscr.io/linuxserver/lidarr:latest
+    container_name: lidarr
+    network_mode: "container:gluetun"
+    profiles: ["extra"]
+    volumes:
+      - ./lidarr:/config
+      - ${HOME}/Downloads/torrents:/downloads
+      - ${HOME}/Music:/music
+    mem_limit: 512m
+
+  lazylibrarian:
+    <<: *common
+    image: lscr.io/linuxserver/lazylibrarian:latest
+    container_name: lazylibrarian
+    network_mode: "container:gluetun"
+    volumes:
+      - ./lazylibrarian:/config
+      - ${HOME}/Downloads/torrents:/downloads
+      - ${HOME}/Books:/books
+    mem_limit: 512m

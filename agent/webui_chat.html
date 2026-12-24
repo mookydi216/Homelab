@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Claude chat</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{--bg:#1c1b1a;--panel:#2a2927;--panel2:#33312f;--line:#403f3b;--txt:#ece9e4;--mut:#a39f99;--acc:#c96442;--acc2:#e08a68;--bad:#d16a5a}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header a,header button,.ic{color:var(--txt);text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
+.grow{flex:1;font-weight:700}
+.lv{color:var(--mut);font-size:12px}
+#log{flex:1;min-height:0;overflow:auto;padding:16px;max-width:900px;width:100%;margin:0 auto}
+.m{margin:8px 0;padding:10px 14px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word;max-width:85%}
+.u{background:var(--acc);margin-left:auto;color:#fff}.a{background:var(--panel)}.t{color:var(--mut);font-size:13px;font-family:ui-monospace,monospace}.e{color:var(--bad)}
+.perm{background:var(--panel2);border:1px solid var(--acc);border-radius:14px;padding:12px;margin:10px 0}
+.perm pre{white-space:pre-wrap;color:var(--mut);font-size:12px;max-height:160px;overflow:auto}
+.perm button{margin-right:8px}
+form{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line);background:var(--panel);max-width:900px;width:100%;margin:0 auto}
+textarea{flex:1;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;resize:none;height:44px}
+.pri{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}
+.empty{color:var(--mut);text-align:center;padding:40px 10px}
+</style></head><body>
+<header><a id="back" href="/ui/app">&#8592;</a><div class="grow">Claude <span class="lv" id="lv"></span></div><button id="new">New chat</button></header>
+<div id="log"></div>
+<form id="f"><textarea id="x" placeholder="Ask Claude..." autofocus></textarea><button class="pri" id="send">Send</button><button type="button" id="stop" hidden>Stop</button></form>
+<script>
+const HLS=(()=>{try{return sessionStorage.getItem('hl_s')||''}catch(_){return ''}})();
+if(!HLS)location.replace('/');
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function signedOut(){try{sessionStorage.removeItem('hl_s');sessionStorage.removeItem('hl_a')}catch(_){}location.replace('/')}
+async function api(path,o){o=Object.assign({headers:{}},o||{});o.headers['Authorization']='Bearer '+HLS;
+  if(o.body&&!o.headers['content-type'])o.headers['content-type']='application/json';
+  const r=await fetch('/ui/api'+path,o);if(r.status===401){signedOut();throw new Error('auth')}return r}
+let acct=false;try{acct=!!sessionStorage.getItem('hl_a');if(acct)$('#back').href='/ui/account'}catch(_){}
+let msgs=[],last=-1,sig='';
+const LV={basic:'(basic: chat only)',full:'(full: can use the PC, asks first)'};
+async function poll(){
+  try{const r=await api('/chat?after='+last);
+    if(r.status===403){$('#log').replaceChildren(el('div','empty','This account may not use Claude.'));return}
+    if(!r.ok){setTimeout(poll,3000);return}
+    const j=await r.json();$('#lv').textContent=LV[j.level]||'';
+    if(j.m.length&&j.m[0].i<=last){msgs=[];}
+    j.m.forEach(m=>{msgs.push(m);last=Math.max(last,m.i)});
+    if(!j.m.length&&!msgs.length)last=-1;
+    draw(j);
+  }catch(_){}
+  setTimeout(poll,(sig.includes('run')||sig.includes('perm'))?900:2500)}
+function draw(j){
+  const s=JSON.stringify([msgs.length,j.st,j.pm&&j.pm.x]);if(s===sig)return;sig=s;
+  const log=$('#log'),stick=log.scrollHeight-log.scrollTop-log.clientHeight<120;log.replaceChildren();
+  if(!msgs.length)log.append(el('div','empty','Ask Claude anything.'));
+  msgs.forEach(m=>log.append(el('div','m '+(['u','t','e'].includes(m.r)?m.r:'a'),m.x)));
+  if(j.st==='run')log.append(el('div','m t','Claude is working...'));
+  if(j.pm){const p=el('div','perm');p.append(el('div',null,acct?'Claude wants to run: '+j.pm.x+' - a manager has to approve it.':'Claude wants to run: '+j.pm.x));
+    if(!acct){p.append(el('pre',null,j.pm.d||''));const a=el('button','ic pri','Allow'),d=el('button','ic','Deny');
+      a.onclick=()=>answer('allow');d.onclick=()=>answer('deny');p.append(a,d)}log.append(p)}
+  $('#stop').hidden=!(j.st==='run'||j.st==='perm');
+  if(stick)log.scrollTop=log.scrollHeight}
+async function answer(a){await api('/chat/perm',{method:'POST',body:JSON.stringify({a})});sig=''}
+async function send(text,fresh){
+  const r=await api('/chat',{method:'POST',body:JSON.stringify({x:text,new:fresh})});
+  if(!r.ok){let d='';try{d=(await r.json()).detail}catch(_){}alert(d||'Could not send');return}
+  if(fresh){msgs=[];last=-1}sig=''}
+$('#f').onsubmit=e=>{e.preventDefault();const t=$('#x').value.trim();if(!t)return;$('#x').value='';send(t,false)};
+$('#x').onkeydown=e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();$('#f').requestSubmit()}};
+$('#new').onclick=async()=>{const t=prompt('First message of the new chat:');if(t&&t.trim())send(t.trim(),true)};
+$('#stop').onclick=()=>api('/chat/stop',{method:'POST'});
+poll();
+</script></body></html>

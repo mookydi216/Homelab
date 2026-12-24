@@ -1,0 +1,48 @@
+# Homelab installer settings (read by install-everything.sh).
+# Copy to install.conf next to install-everything.sh, or to ~/.config/homelab/install.conf,
+# or just run install-everything.sh: with no install.conf it asks these questions once (first-run wizard)
+# and saves the answers to ~/.config/homelab/install.conf.
+# Nothing secret goes in here: passwords are made on the machine and saved in ~/services/credentials.txt.
+
+# Login name for the services that need a person (Jellyfin, Home Assistant, Forgejo). Not "admin"
+# (Forgejo refuses it). Empty = your Linux user name.
+HL_ADMIN_USER=""
+HL_ADMIN_NAME=""            # shown name, e.g. "Alex"; empty = the login name
+HL_ADMIN_EMAIL=""           # empty = <login>@homelab.local (only used inside Forgejo)
+
+# Where you live (Home Assistant, Jellyfin metadata, Paperless, time stamps). Empty = this machine's time zone.
+HL_TZ=""                    # e.g. Europe/Berlin, America/New_York
+HL_COUNTRY="US"             # two letters, e.g. DE, PT, GB, US
+HL_CURRENCY="USD"           # e.g. EUR, GBP, USD
+HL_LAT="0"                  # home position for Home Assistant (sun, weather); 0 = set it later in HA
+HL_LON="0"
+
+# Local voice for Home Assistant (Wyoming whisper + piper + openWakeWord) and document OCR (Paperless).
+HL_VOICE_LANG="en"          # whisper language: en, pt, de, fr, es, it, nl, ...
+HL_PIPER_VOICE="en_US-lessac-medium"   # see https://rhasspy.github.io/piper-samples/ (pt_PT-tugão-medium, de_DE-thorsten-medium, ...)
+HL_WAKE_WORD="ok_nabu"      # ok_nabu, hey_jarvis, alexa, hey_mycroft
+HL_OCR_LANGS="eng"          # tesseract codes joined with +, e.g. deu+eng, por+eng
+
+# Which optional parts to install (space separated). The installer shows a menu with these ticked.
+#   network       Wake-on-LAN kept on by netplan too (the agent installer already sets it with ethtool)
+#   ethernet-only switch Wi-Fi off in netplan (the cable only; a server should not wander onto Wi-Fi)
+#   desktop       a virtual screen (Xvfb + Xfce + x11vnc on 127.0.0.1:5900) for the apps' "PC screen", no monitor needed
+#   penmount      mount the USB drive named HL_PEN_LABEL every 15 minutes (so the nightly backup finds it)
+#   ollama        local AI (Ollama + model HL_OLLAMA_MODEL) as a user service with a memory cap
+#   claude        Claude Code as services: Remote Control (+ a resumed main session / Claude Watch bridge if set below)
+#   clamav        virus scanner (clamd + freshclam) for the agent's file scans - uses about 1 GB of RAM
+#   tailscale     Tailscale VPN, in Docker when Docker works (you log in yourself afterwards - see the end of the run)
+#   kicad         KiCad 10 from the official PPA
+#   devtools      JDK 17 + 21, Node, pipx + PlatformIO, arduino-cli, arm-none-eabi gcc, OpenSCAD, QEMU, tmux
+#   adguard immich paperless qbittorrent jellyfin homeassistant forgejo    the Docker services
+#   mqtt          Mosquitto MQTT broker (Home Assistant, ring-mqtt, the agent)
+#   ring          Ring doorbell / cameras through ring-mqtt (needs mqtt; you log in to Ring once on port 55123)
+#   arr           Prowlarr + Radarr (+ Sonarr / Lidarr, stopped to save RAM), linked to qBittorrent (needs qbittorrent)
+HL_COMPONENTS="network desktop penmount adguard immich paperless qbittorrent jellyfin"
+
+HL_PEN_LABEL=""             # file system label of your backup USB drive (penmount), e.g. BACKUP
+HL_OLLAMA_MODEL="moondream" # small vision model: tags photos
+HL_OLLAMA_MEM_MAX="3G"      # hard memory cap for Ollama (MemoryHigh is set a bit below it)
+HL_CLAUDE_MAIN_SESSION=""   # a Claude Code session id to resume at boot as "main session"; empty = no main session service
+HL_CLAUDE_WATCH_DIR=""      # folder with the Claude Watch bridge's start.sh; empty = no claude-watch service
+HL_IMMICH_LOW_CONCURRENCY=1 # 1 = run Immich's heavy jobs one at a time (good for 8-16 GB RAM machines)

@@ -1,0 +1,29 @@
+# Paperless-ngx: text search over every document (OCR; languages from install.conf HL_OCR_LANGS).
+# Inbox = the Homelab cloud folder "Paperless" of your Homelab account (path in env.template / .env): upload a file there from the phone and Paperless
+# reads it in within a minute (the file moves into Paperless; sub-folders become tags).
+services:
+  broker:
+    image: docker.io/library/redis:7
+    restart: unless-stopped
+    volumes: [./redis:/data]
+  gotenberg:
+    image: docker.io/gotenberg/gotenberg:8
+    restart: unless-stopped
+    command: ["gotenberg", "--chromium-disable-javascript=true", "--chromium-allow-list=file:///tmp/.*"]
+  tika:
+    image: docker.io/apache/tika:latest
+    restart: unless-stopped
+  webserver:
+    image: ghcr.io/paperless-ngx/paperless-ngx:latest
+    container_name: paperless
+    restart: unless-stopped
+    depends_on: [broker, gotenberg, tika]
+    ports: ["8000:8000"]
+    env_file: .env
+    environment:
+      PAPERLESS_REDIS: redis://broker:6379
+    volumes:
+      - ./data:/usr/src/paperless/data
+      - ./media:/usr/src/paperless/media
+      - ./export:/usr/src/paperless/export
+      - ${HOMELAB_PAPERLESS_INBOX}:/usr/src/paperless/consume

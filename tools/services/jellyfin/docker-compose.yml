@@ -1,0 +1,27 @@
+# Jellyfin - media server for films, music and audiobooks (TV / phone apps). Web page on port 8096.
+# Media folders are mounted read-only; Intel Quick Sync (the CPU's graphics, /dev/dri) does the video transcoding.
+# The values in ${...} come from .env (made by install-everything.sh from env.template).
+services:
+  jellyfin:
+    image: jellyfin/jellyfin:latest
+    container_name: jellyfin
+    user: "${PUID}:${PGID}"
+    group_add:
+      - "${RENDER_GID}"   # the host's "render" group - needed for /dev/dri/renderD128
+    devices:
+      - /dev/dri:/dev/dri
+    ports:
+      - "8096:8096"
+      - "7359:7359/udp"   # lets TV/phone apps find the server on the LAN
+    environment:
+      - TZ=@TZ@
+      - JELLYFIN_PublishedServerUrl=http://${LAN_IP}:8096
+    volumes:
+      - ./config:/config
+      - ./cache:/cache
+      - ${MEDIA_HOME}/Movies:/media/movies:ro
+      - ${MEDIA_HOME}/Music:/media/music:ro
+      - ${MEDIA_HOME}/TV:/media/tv:ro
+      - ${MEDIA_HOME}/Books:/media/books:ro
+      - ${MEDIA_HOME}/Downloads/torrents:/media/downloads:ro
+    restart: unless-stopped

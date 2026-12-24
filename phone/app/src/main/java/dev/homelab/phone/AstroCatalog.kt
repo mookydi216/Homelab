@@ -1,0 +1,176 @@
+package dev.homelab.phone
+
+/**
+ * Offline sky catalogue for the Astro page (owner request 2026-11-28). RA is decimal hours, Dec decimal degrees,
+ * roughly J2000; precession over the last few decades is well inside the tolerance of the star-pattern matcher.
+ * No network, no model download: the phone can plan a session and identify stars with the connection off.
+ */
+data class SkyObject(val name: String, val raH: Double, val decDeg: Double, val mag: Double,
+                     val kind: String = "star", val note: String = "")
+
+object AstroCatalog {
+    /** Bright stars, enough for naked-eye / camera star hopping and for the pattern matcher. */
+    val STARS: List<SkyObject> = listOf(
+        s("Sirius", 6.7525, -16.7161, -1.46), s("Canopus", 6.3992, -52.6957, -0.74),
+        s("Arcturus", 14.2610, 19.1824, -0.05), s("Vega", 18.6156, 38.7837, 0.03),
+        s("Capella", 5.2782, 45.9980, 0.08), s("Rigel", 5.2423, -8.2016, 0.13),
+        s("Procyon", 7.6550, 5.2249, 0.34), s("Betelgeuse", 5.9195, 7.4071, 0.42),
+        s("Altair", 19.8464, 8.8683, 0.77), s("Aldebaran", 4.5987, 16.5093, 0.85),
+        s("Antares", 16.4901, -26.4320, 1.09), s("Spica", 13.4199, -11.1613, 0.97),
+        s("Pollux", 7.7553, 28.0262, 1.14), s("Fomalhaut", 22.9608, -29.6222, 1.16),
+        s("Deneb", 20.6905, 45.2803, 1.25), s("Regulus", 10.1395, 11.9672, 1.35),
+        s("Castor", 7.5766, 31.8883, 1.58), s("Bellatrix", 5.4189, 6.3497, 1.64),
+        s("Polaris", 2.5303, 89.2641, 1.98), s("Mizar", 13.3988, 54.9254, 2.23),
+        s("Alpha Centauri", 14.6601, -60.8339, -0.27), s("Hadar", 14.0635, -60.3726, 0.61),
+        s("Acrux", 12.4433, -63.0991, 0.77), s("Mimosa", 12.7953, -59.6885, 1.25),
+        s("Epsilon Carinae", 8.3753, -59.5090, 1.86), s("Alnilam", 5.6036, -1.2019, 1.69),
+        s("Alnitak", 5.6793, -1.9426, 1.77), s("Mintaka", 5.5334, -0.2991, 2.23),
+        s("Saiph", 5.7959, -9.6696, 2.06), s("Denebola", 11.8177, 14.5721, 2.14),
+        s("Dubhe", 11.0621, 61.7510, 1.79), s("Merak", 11.0307, 56.3825, 2.37),
+        s("Phecda", 11.8972, 53.6948, 2.44), s("Megrez", 12.2563, 57.0326, 3.31),
+        s("Alioth", 12.9005, 55.9598, 1.77), s("Alkaid", 13.7923, 49.3133, 1.86),
+        s("Schedar", 0.6751, 56.5373, 2.24), s("Caph", 0.1530, 59.1498, 2.28),
+        s("Gamma Cassiopeiae", 0.9451, 60.7167, 2.15), s("Mirfak", 3.4054, 49.8612, 1.79),
+        s("Algol", 3.1361, 40.9556, 2.12), s("Almach", 2.0651, 42.3297, 2.10),
+        s("Hamal", 2.1195, 23.4624, 2.00), s("Elnath", 5.4382, 28.6075, 1.65),
+        s("Eltanin", 17.9431, 51.4889, 2.24), s("Nunki", 18.9210, -26.2967, 2.05),
+        s("Kaus Australis", 18.4032, -34.3846, 1.85), s("Shaula", 17.5601, -37.1038, 1.62),
+        s("Sargas", 17.6219, -42.9976, 1.86), s("Zubenelgenubi", 14.8481, -16.0425, 2.75),
+        s("Zubeneschamali", 15.2833, -9.3826, 2.61), s("Alphecca", 15.5779, 26.7147, 2.22),
+        s("Rasalhague", 17.5824, 12.5600, 2.08), s("Sabik", 17.1730, -15.7249, 2.43),
+        s("Enif", 21.7364, 9.8750, 2.38), s("Markab", 23.0782, 15.2053, 2.49),
+        s("Scheat", 23.0631, 28.0828, 2.42), s("Alpheratz", 0.1398, 29.0904, 2.06),
+        s("Mirach", 1.1622, 35.6205, 2.06), s("Alderamin", 21.3140, 62.5856, 2.45),
+        s("Deneb Algedi", 21.7836, -16.1276, 2.85), s("Unukalhai", 15.7379, 6.4256, 2.63),
+        // 2026-11-29: the stars the constellation figures need (checked against PyEphem where it has them).
+        s("Ruchbah", 1.4303, 60.2353, 2.68), s("Segin", 1.9066, 63.6701, 3.37),
+        s("Sadr", 20.3705, 40.2567, 2.23), s("Gienah Cygni", 20.7702, 33.9703, 2.48),
+        s("Fawaris", 19.7496, 45.1308, 2.87), s("Albireo", 19.5120, 27.9597, 3.05),
+        s("Sheliak", 18.8347, 33.3627, 3.52), s("Sulafat", 18.9824, 32.6896, 3.25),
+        s("Alhena", 6.6285, 16.3993, 1.92), s("Algieba", 10.3329, 19.8415, 2.08),
+        s("Zosma", 11.2351, 20.5237, 2.56), s("Algenib", 0.2206, 15.1836, 2.83),
+        s("Dschubba", 16.0056, -22.6217, 2.29), s("Acrab", 16.0906, -19.8054, 2.62),
+        s("Gacrux", 12.5194, -57.1132, 1.64), s("Imai", 12.2524, -58.7489, 2.79),
+        s("Adhara", 6.9771, -28.9721, 1.50), s("Wezen", 7.1399, -26.3932, 1.83),
+        s("Mirzam", 6.3783, -17.9559, 1.98), s("Tarazed", 19.7710, 10.6133, 2.72),
+        s("Alshain", 19.9219, 6.4068, 3.71), s("Izar", 14.7498, 27.0742, 2.37),
+        s("Muphrid", 13.9114, 18.3978, 2.68), s("Kaus Media", 18.3499, -29.8281, 2.70),
+        s("Kaus Borealis", 18.4662, -25.4217, 2.81), s("Ascella", 19.0435, -29.8801, 2.60),
+        s("Alnasl", 18.0968, -30.4241, 2.99), s("Kochab", 14.8451, 74.1555, 2.08),
+        s("Pherkad", 15.3455, 71.8340, 3.05), s("Meissa", 5.5856, 9.9342, 3.39),
+        s("Ain", 4.4769, 19.1804, 3.53), s("Tianguan", 5.6274, 21.1425, 3.00),
+        // 2026-11-29 (owner: "add more objects"): every other named star in PyEphem's catalogue, J2000 from PyEphem.
+        s("Acamar", 2.9710, -40.3047, 2.88),
+        s("Achernar", 1.6286, -57.2368, 0.45),
+        s("Alcor", 13.4204, 54.9880, 3.99),
+        s("Alcyone", 3.7914, 24.1051, 2.85),
+        s("Alfirk", 21.4777, 70.5607, 3.23),
+        s("Alnair", 22.1372, -46.9610, 1.73),
+        s("Alphard", 9.4598, -8.6586, 1.99),
+        s("Ankaa", 0.4381, -42.3060, 2.40),
+        s("Arkab Posterior", 19.3870, -44.7998, 4.27),
+        s("Arkab Prior", 19.3773, -44.4590, 3.96),
+        s("Arneb", 5.5455, -17.8223, 2.58),
+        s("Atlas", 3.8194, 24.0534, 3.62),
+        s("Atria", 16.8111, -69.0277, 1.91),
+        s("Cebalrai", 17.7245, 4.5673, 2.76),
+        s("Diphda", 0.7265, -17.9866, 2.04),
+        s("Electra", 3.7479, 24.1133, 3.72),
+        s("Gienah Corvi", 12.2634, -17.5419, 2.58),
+        s("Maia", 3.7638, 24.3677, 3.87),
+        s("Menkalinan", 5.9921, 44.9474, 1.90),
+        s("Menkar", 3.0380, 4.0897, 2.54),
+        s("Menkent", 14.1114, -36.3700, 2.06),
+        s("Merope", 3.7721, 23.9484, 4.14),
+        s("Miaplacidus", 9.2200, -69.7172, 1.67),
+        s("Naos", 8.0597, -40.0031, 2.21),
+        s("Nihal", 5.4708, -20.7594, 2.81),
+        s("Peacock", 20.4275, -56.7351, 1.94),
+        s("Rasalgethi", 17.2441, 14.3903, 2.78),
+        s("Rukbat", 19.3981, -40.6159, 3.96),
+        s("Sadalmelik", 22.0964, -0.3199, 2.95),
+        s("Sirrah", 0.1398, 29.0904, 2.07),
+        s("Suhail", 9.1333, -43.4326, 2.23),
+        s("Taygeta", 3.7535, 24.4673, 4.30),
+        s("Thuban", 14.0732, 64.3759, 3.67),
+        s("Vindemiatrix", 13.0363, 10.9592, 2.85),
+        s("Zaurak", 3.9672, -13.5085, 2.97)
+    )
+
+    /** Stick figures for the AR view and the sky map: pairs of catalogue star names, grouped by constellation. */
+    val CONSTELLATIONS: Map<String, List<Pair<String, String>>> = mapOf(
+        "Orion" to listOf("Betelgeuse" to "Bellatrix", "Bellatrix" to "Mintaka", "Mintaka" to "Alnilam", "Alnilam" to "Alnitak",
+            "Betelgeuse" to "Alnitak", "Alnitak" to "Saiph", "Mintaka" to "Rigel", "Betelgeuse" to "Meissa", "Meissa" to "Bellatrix"),
+        "Ursa Major" to listOf("Dubhe" to "Merak", "Merak" to "Phecda", "Phecda" to "Megrez", "Megrez" to "Dubhe",
+            "Megrez" to "Alioth", "Alioth" to "Mizar", "Mizar" to "Alkaid"),
+        "Ursa Minor" to listOf("Kochab" to "Pherkad"),
+        "Cassiopeia" to listOf("Caph" to "Schedar", "Schedar" to "Gamma Cassiopeiae", "Gamma Cassiopeiae" to "Ruchbah", "Ruchbah" to "Segin"),
+        "Cygnus" to listOf("Deneb" to "Sadr", "Sadr" to "Albireo", "Gienah Cygni" to "Sadr", "Sadr" to "Fawaris"),
+        "Lyra" to listOf("Vega" to "Sheliak", "Sheliak" to "Sulafat", "Sulafat" to "Vega"),
+        "Gemini" to listOf("Castor" to "Pollux", "Pollux" to "Alhena"),
+        "Leo" to listOf("Regulus" to "Algieba", "Algieba" to "Zosma", "Zosma" to "Denebola", "Denebola" to "Regulus"),
+        "Pegasus" to listOf("Markab" to "Scheat", "Scheat" to "Alpheratz", "Alpheratz" to "Algenib", "Algenib" to "Markab", "Markab" to "Enif"),
+        "Andromeda" to listOf("Alpheratz" to "Mirach", "Mirach" to "Almach"),
+        "Scorpius" to listOf("Acrab" to "Dschubba", "Dschubba" to "Antares", "Antares" to "Sargas", "Sargas" to "Shaula"),
+        "Crux" to listOf("Acrux" to "Gacrux", "Mimosa" to "Imai"),
+        "Centaurus" to listOf("Alpha Centauri" to "Hadar"),
+        "Canis Major" to listOf("Mirzam" to "Sirius", "Sirius" to "Adhara", "Adhara" to "Wezen", "Wezen" to "Sirius"),
+        "Aquila" to listOf("Tarazed" to "Altair", "Altair" to "Alshain"),
+        "Bootes" to listOf("Arcturus" to "Izar", "Arcturus" to "Muphrid"),
+        "Sagittarius" to listOf("Alnasl" to "Kaus Media", "Kaus Media" to "Kaus Borealis", "Kaus Borealis" to "Nunki",
+            "Nunki" to "Ascella", "Ascella" to "Kaus Australis", "Kaus Australis" to "Alnasl", "Kaus Media" to "Kaus Australis"),
+        "Taurus" to listOf("Aldebaran" to "Ain", "Ain" to "Elnath", "Aldebaran" to "Tianguan"),
+        "Auriga" to listOf("Capella" to "Elnath")
+    )
+
+    /** Deep-sky targets for planning: visible when dark enough and high enough. */
+    val DSO: List<SkyObject> = listOf(
+        d("M31 Andromeda", 0.7123, 41.2690, 3.4, "galaxy"),
+        d("M33 Triangulum", 1.5641, 30.6602, 5.7, "galaxy"),
+        d("M42 Orion Nebula", 5.5881, -5.3911, 4.0, "nebula"),
+        d("M45 Pleiades", 3.7833, 24.1167, 1.6, "cluster"),
+        d("M13 Hercules", 16.6947, 36.4613, 5.8, "cluster"),
+        d("M15 Pegasus", 21.4994, 12.1670, 6.2, "cluster"),
+        d("M22 Sagittarius", 18.6067, -23.9042, 5.1, "cluster"),
+        d("M27 Dumbbell", 19.9934, 22.7211, 7.4, "nebula"),
+        d("M51 Whirlpool", 13.4981, 47.1953, 8.4, "galaxy"),
+        d("M57 Ring Nebula", 18.8933, 33.0290, 8.8, "nebula"),
+        d("M81 Bode", 9.9258, 69.0653, 6.9, "galaxy"),
+        d("M82 Cigar", 9.9312, 69.6797, 8.4, "galaxy"),
+        d("M101 Pinwheel", 14.0535, 54.3490, 7.9, "galaxy"),
+        d("M8 Lagoon", 18.0603, -24.3867, 6.0, "nebula"),
+        d("M16 Eagle", 18.3134, -13.8067, 6.0, "nebula"),
+        d("M20 Trifid", 18.0397, -23.0300, 6.3, "nebula"),
+        d("M78", 5.7794, 0.0788, 8.3, "nebula"),
+        d("NGC 7000 North America", 20.9817, 44.3167, 4.0, "nebula"),
+        d("IC 1396 Elephant Trunk", 21.6528, 57.5000, 3.5, "nebula"),
+        d("NGC 253 Sculptor", 0.7925, -25.2883, 7.1, "galaxy"),
+        // 2026-11-29: more targets for the AR view and the planner
+        d("M1 Crab Nebula", 5.5756, 22.0145, 8.4, "nebula"), d("M2", 21.5575, -0.8233, 6.5, "cluster"),
+        d("M3", 13.7034, 28.3773, 6.2, "cluster"), d("M4", 16.3931, -26.5258, 5.6, "cluster"),
+        d("M5", 15.3092, 2.0811, 5.6, "cluster"), d("M6 Butterfly", 17.6683, -32.2533, 4.2, "cluster"),
+        d("M7 Ptolemy", 17.8975, -34.7928, 3.3, "cluster"), d("M10", 16.9524, -4.1003, 6.6, "cluster"),
+        d("M11 Wild Duck", 18.8511, -6.2700, 5.8, "cluster"), d("M17 Omega Nebula", 18.3463, -16.1717, 6.0, "nebula"),
+        d("M24 Sagittarius Star Cloud", 18.2833, -18.5500, 4.6, "cluster"), d("M35", 6.1517, 24.3333, 5.3, "cluster"),
+        d("M36", 5.6033, 34.1350, 6.3, "cluster"), d("M37", 5.8733, 32.5450, 6.2, "cluster"),
+        d("M38", 5.4783, 35.8550, 7.4, "cluster"), d("M41", 6.7667, -20.7167, 4.5, "cluster"),
+        d("M44 Beehive", 8.6700, 19.6667, 3.7, "cluster"), d("M47", 7.6100, -14.5000, 4.2, "cluster"),
+        d("M48", 8.2300, -5.7500, 5.5, "cluster"), d("M49", 12.4964, 8.0003, 8.4, "galaxy"),
+        d("M63 Sunflower", 13.2638, 42.0294, 8.6, "galaxy"), d("M64 Black Eye", 12.9454, 21.6829, 8.5, "galaxy"),
+        d("M83 Southern Pinwheel", 13.6167, -29.8656, 7.5, "galaxy"), d("M87", 12.5137, 12.3911, 8.6, "galaxy"),
+        d("M92", 17.2852, 43.1361, 6.4, "cluster"), d("M97 Owl Nebula", 11.2465, 55.0190, 9.9, "nebula"),
+        d("M104 Sombrero", 12.6664, -11.6231, 8.0, "galaxy"), d("M106", 12.3160, 47.3036, 8.4, "galaxy"),
+        d("Double Cluster", 2.3333, 57.1333, 3.7, "cluster"), d("Omega Centauri", 13.4469, -47.4794, 3.7, "cluster"),
+        d("Large Magellanic Cloud", 5.3929, -69.7561, 0.9, "galaxy"), d("Small Magellanic Cloud", 0.8770, -72.8286, 2.7, "galaxy"),
+        d("47 Tucanae", 0.4014, -72.0811, 4.1, "cluster"), d("Carina Nebula", 10.7505, -59.8667, 1.0, "nebula"),
+        d("Helix Nebula", 22.4936, -20.8371, 7.6, "nebula"), d("Horsehead Nebula", 5.6833, -2.4583, 6.8, "nebula"),
+        d("Rosette Nebula", 6.5333, 4.9500, 4.8, "nebula"), d("Veil Nebula", 20.7608, 30.7083, 7.0, "nebula")
+    )
+
+    val ALL: List<SkyObject> = STARS + DSO
+
+    fun byName(name: String): SkyObject? = ALL.firstOrNull { it.name.equals(name, ignoreCase = true) }
+
+    private fun s(n: String, ra: Double, dec: Double, mag: Double) = SkyObject(n, ra, dec, mag, "star")
+    private fun d(n: String, ra: Double, dec: Double, mag: Double, kind: String) = SkyObject(n, ra, dec, mag, kind, kind)
+}

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Owner's choice (2026-11-15): keep the whole server at about 25 W from the wall.
+# CPU package: 15 W sustained (PL1), 17 W short bursts (PL2); the board, RAM, drives and USB add ~8 W.
+# Undo: systemctl disable --now homelab-powercap  (and reboot, or write 35000000 / 55000000 back)
+R=/sys/class/powercap/intel-rapl:0
+echo 15000000 > $R/constraint_0_power_limit_uw
+echo 17000000 > $R/constraint_1_power_limit_uw
+echo 1 > $R/enabled

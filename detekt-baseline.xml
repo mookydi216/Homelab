@@ -1,0 +1,22 @@
+<?xml version="1.0" ?>
+<SmellBaseline>
+  <ManuallySuppressedIssues/>
+  <CurrentIssues>
+    <ID>EmptyElseBlock:Repo.kt$Repo$if (it != s) saveServer(it)</ID>
+    <ID>EmptyElseBlock:Sync.kt$SyncEngine$if (s &lt;= 0) break</ID>
+    <ID>EmptyElseBlock:Vt.kt$Vt$if (cursorCol &gt; 0) cursorCol--</ID>
+    <ID>EmptyElseBlock:Vt.kt$Vt$if (final == 'c') reply("\u001b[&gt;0;0;0c")</ID>
+    <ID>EmptyElseBlock:Vt.kt$Vt$if (history) scrollback += gone</ID>
+    <ID>EmptyFunctionBlock:Terminal.kt$PinnedHostKeys${}</ID>
+    <ID>InstanceOfCheckForException:Sync.kt$SyncEngine$e is Api.HttpError</ID>
+    <ID>MaxLineLength:Admin.kt$OutlinedTextField(realloc, { realloc = it.filter(Char::isDigit) }, label = { Text("Reallocated sectors ≥") }, singleLine = true, keyboardOptions = num, modifier = Modifier.fillMaxWidth())</ID>
+    <ID>MaxLineLength:Admin.kt$OutlinedTextField(temp, { temp = it.filter(Char::isDigit) }, label = { Text("Temperature °C ≥") }, singleLine = true, keyboardOptions = num, modifier = Modifier.fillMaxWidth())</ID>
+    <ID>MaxLineLength:Admin.kt$androidx.compose.material3</ID>
+    <ID>MaxLineLength:Cloud.kt$if</ID>
+    <ID>MaxLineLength:Screens.kt$TextButton(onClick = { r.run { Repo.saveSchedule(id, JSONObject(s.toString()).put("on", if (on) 0 else 1)); data = Repo.schedules(id) } }) { Text(if (on) "Pause" else "Resume") }</ID>
+    <ID>MaxLineLength:Screens.kt$item { NavChip("Alerts on LTE: " + if (lte) "Yes" else "No", if (lte) "Also uses the watch's own data" else "Only Wi-Fi or via your phone", secondary = true) { lte = !lte; prefs.alertsOnLte = lte } }</ID>
+    <ID>MaxLineLength:Screens.kt$item { Text("Wi-Fi: ${s.lanUrl.ifBlank { "unknown" }}\nTunnel: ${s.url.ifBlank { "none" }}\nMAC: ${s.mac.ifBlank { "unknown" }}", fontSize = 10.sp, color = Dim, textAlign = TextAlign.Center) }</ID>
+    <ID>UnusedParameter:Screens.kt$nav: NavHostController</ID>
+    <ID>UnusedPrivateMember:SyncScreen.kt$@Composable private fun Toggle(title: String, sub: String?, on: Boolean, change: (Boolean) -&gt; Unit)</ID>
+  </CurrentIssues>
+</SmellBaseline>

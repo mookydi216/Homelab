@@ -1,0 +1,25 @@
+# qBittorrent - torrent downloads. Web page on port 8085 (user admin, password in ~/services/credentials.txt).
+# Finished downloads go to ~/Downloads/torrents; categories "movies", "music", "books" save straight into
+# ~/Movies, ~/Music, ~/Books. Seeding stops by itself at share ratio 2.0 (change it in the web page:
+# Options > BitTorrent > Seeding Limits).
+services:
+  qbittorrent:
+    image: lscr.io/linuxserver/qbittorrent:latest
+    container_name: qbittorrent
+    restart: unless-stopped
+    environment:
+      - PUID=${PUID:-1000}
+      - PGID=${PGID:-1000}
+      - TZ=${TZ:-UTC}
+      - WEBUI_PORT=8085
+      - TORRENTING_PORT=6881
+    ports:
+      - "8085:8085"
+      - "6881:6881"
+      - "6881:6881/udp"
+    volumes:
+      - ./config:/config
+      - ${HOME}/Downloads/torrents:/downloads
+      - ${HOME}/Movies:/movies
+      - ${HOME}/Music:/music
+      - ${HOME}/Books:/books

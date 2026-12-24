@@ -1,0 +1,60 @@
+# 2026-12-06 (owner: "make the ROM game sync go through RomM" + "play retro games through the web UI with RomM").
+# RomM manages the SAME ROM folder the Homelab retro library uses (one ROM store, no copies):
+#   ~/Games/Retro/roms/<system>/...  ->  /romm/library/roms/<system>/...   (RomM "structure A")
+# Its built-in EmulatorJS player is the web play; saves made there are bridged to the handhelds by the agent
+# (agent/romm_sync.py). Secrets live in .env next to this file (chmod 600, never in the repo).
+services:
+  romm-db:
+    image: mariadb:11.4
+    container_name: romm-db
+    restart: unless-stopped
+    environment:
+      MARIADB_ROOT_PASSWORD: ${ROMM_DB_ROOT_PASSWORD}
+      MARIADB_DATABASE: romm
+      MARIADB_USER: romm
+      MARIADB_PASSWORD: ${ROMM_DB_PASSWORD}
+    volumes:
+      - ./db:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 20s
+      timeout: 5s
+      retries: 10
+    mem_limit: 512m
+
+  romm:
+    image: rommapp/romm:4.4.1
+    container_name: romm
+    restart: unless-stopped
+    depends_on:
+      romm-db:
+        condition: service_healthy
+    environment:
+      DB_HOST: romm-db
+      DB_NAME: romm
+      DB_USER: romm
+      DB_PASSWD: ${ROMM_DB_PASSWORD}
+      ROMM_AUTH_SECRET_KEY: ${ROMM_AUTH_SECRET_KEY}
+      ENABLE_RESCAN_ON_FILESYSTEM_CHANGE: "true"
+      RESCAN_ON_FILESYSTEM_CHANGE_DELAY: "5"
+      ENABLE_SCHEDULED_RESCAN: "true"
+      SCHEDULED_RESCAN_CRON: "0 4 * * *"
+      # Optional metadata (covers, descriptions): add IGDB_CLIENT_ID / IGDB_CLIENT_SECRET or SCREENSCRAPER_USER /
+      # SCREENSCRAPER_PASSWORD to .env and they are used on the next scan.
+      LAUNCHBOX_API_ENABLED: "true"         # free metadata + covers, no account (2026-12-06)
+      IGDB_CLIENT_ID: ${IGDB_CLIENT_ID:-}
+      IGDB_CLIENT_SECRET: ${IGDB_CLIENT_SECRET:-}
+      SCREENSCRAPER_USER: ${SCREENSCRAPER_USER:-}
+      SCREENSCRAPER_PASSWORD: ${SCREENSCRAPER_PASSWORD:-}
+    volumes:
+      - ./resources:/romm/resources
+      - ./assets:/romm/assets
+      - ./config:/romm/config
+      - ${HOME}/Games/Retro:/romm/library
+      - romm_redis:/redis-data
+    ports:
+      - "8998:8080"
+    mem_limit: 1g
+
+volumes:
+  romm_redis:

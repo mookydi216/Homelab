@@ -1,0 +1,12 @@
+# ESPHome dashboard - builds and flashes firmware for ESP32 boards (e.g. the ESP32-C5 voice satellite). Port 6052.
+services:
+  esphome:
+    image: ghcr.io/esphome/esphome:stable
+    container_name: esphome
+    network_mode: host
+    environment:
+      - TZ=@TZ@
+    volumes:
+      - ./config:/config
+      - /etc/localtime:/etc/localtime:ro
+    restart: unless-stopped

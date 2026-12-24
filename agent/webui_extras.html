@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>More</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/ui/lib/leaflet.css">
+<style>
+:root{--bg:#1c1b1a;--panel:#2a2927;--panel2:#33312f;--line:#403f3b;--txt:#ece9e4;--mut:#a39f99;--acc:#c96442;--bad:#d16a5a}
+*{box-sizing:border-box}html,body{margin:0}
+body{background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header a,.ic{color:var(--txt);text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
+.pri{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}.bad{color:var(--bad)}
+.grow{flex:1}#st{color:var(--mut);font-size:13px}
+main{padding:14px 16px;max-width:900px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card h3{margin:0 0 6px;font-size:15px}
+.row{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid var(--line);flex-wrap:wrap}
+.row:first-of-type{border-top:0}.row .t{flex:1;min-width:140px;overflow-wrap:anywhere}
+.sub{color:var(--mut);font-size:12px}.empty{color:var(--mut)}
+.form{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:6px}
+input{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit;flex:1;min-width:140px}
+input[type=checkbox]{flex:none;min-width:0}
+.pick a{display:block;padding:12px 4px;border-top:1px solid var(--line);color:var(--txt);text-decoration:none;cursor:pointer}
+.pick a:first-child{border-top:0}
+img.th{width:56px;height:56px;object-fit:cover;border-radius:8px;background:#000}
+#map{height:320px;border-radius:10px}
+svg.ch{width:100%;height:90px;display:block}
+</style></head><body>
+<header><a id="back" href="/ui/app">&#8592;</a><b id="ttl">More</b><span class="grow"></span><span id="st"></span></header>
+<main id="m"><div class="empty">Loading...</div></main>
+<script src="/ui/lib/leaflet.js"></script>
+<script>
+const HLS=(()=>{try{return sessionStorage.getItem('hl_s')||''}catch(_){return ''}})();
+if(!HLS)location.replace('/');
+const $=s=>document.querySelector(s);
+function signedOut(){try{sessionStorage.removeItem('hl_s');sessionStorage.removeItem('hl_a')}catch(_){}location.replace('/')}
+async function api(path,o){o=Object.assign({headers:{}},o||{});o.headers['Authorization']='Bearer '+HLS;
+  if(o.body&&!o.headers['content-type'])o.headers['content-type']='application/json';
+  const r=await fetch('/ui/api'+path.replace(/^\/v1/,''),o);if(r.status===401){signedOut();throw new Error('auth')}return r}
+try{if(sessionStorage.getItem('hl_a'))$('#back').href='/ui/account'}catch(_){}
+const say=t=>{$('#st').textContent=t;if(t)setTimeout(()=>{if($('#st').textContent===t)$('#st').textContent=''},4000)};
+const el=(tag,cls,txt)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e};
+async function detail(r,d){try{return (await r.json()).detail||d}catch(_){return d}}
+
+// -- templates: {a.b}; a list value shows joined by ", "; objects/lists of rows: _key / _item
+function dig(o,p){for(const k of p.split('.')){if(o==null)return '';o=o[k]}return o}
+function tpl(t,row){return String(t||'').replace(/\{([\w.]+)\}/g,(_,k)=>{const v=dig(row,k);
+  return v==null?'':Array.isArray(v)?v.join(', '):typeof v==='object'?JSON.stringify(v):typeof v==='boolean'?(v?'yes':'no'):String(v)}).trim()}
+function rowsOf(d){
+  if(Array.isArray(d))return d.map(x=>x!==null&&typeof x==='object'?x:{_item:x});
+  if(d&&typeof d==='object')return Object.entries(d).map(([k,v])=>v!==null&&typeof v==='object'&&!Array.isArray(v)?Object.assign({_key:k},v):{_key:k,_item:v});
+  return []}
+const sub=(path)=>(path?path.split('.'):[]);
+async function fetchSrc(b){const r=await api(b.src);if(!r.ok)throw new Error(await detail(r,'Could not load'));
+  let d=await r.json();for(const k of sub(b.path))d=d?.[k];return d}
+
+async function run(a,row,after){
+  if(a.native){return say('Only the phone app can do that')}
+  if(a.confirm&&!confirm(a.confirm))return;
+  const path=tpl(a.path,row).replace(/ /g,'%20');
+  let body;if(a.body)body=JSON.stringify(a.body);
+  const r=await api(path,{method:a.method||'POST',body});
+  if(!r.ok)return say(await detail(r,'Failed'));
+  say('Done');if(after)after()}
+
+function acts(list,row,after){const w=el('span');
+  for(const a of list||[]){if(a.native)continue;const b=el('button','ic'+(a.method==='DELETE'?' bad':''),a.label);b.onclick=()=>run(a,row,after);w.append(b,' ')}
+  return w}
+
+function chart(vals,label){
+  const c=el('div');c.append(el('div','sub',label||''));
+  if(!vals||vals.length<2){c.append(el('div','empty','Not enough history yet'));return c}
+  const lo=Math.min(...vals),hi=Math.max(...vals),sp=(hi-lo)||1,n=vals.length;
+  const pts=vals.map((v,i)=>(i/(n-1)*300).toFixed(1)+','+(58-(v-lo)/sp*54).toFixed(1)).join(' ');
+  c.insertAdjacentHTML('beforeend','<svg class="ch" viewBox="0 0 300 60" preserveAspectRatio="none"><polyline fill="none" stroke="#c96442" stroke-width="1.6" vector-effect="non-scaling-stroke" points="'+pts+'"/></svg>');
+  c.append(el('div','sub','low '+lo+' - high '+hi+' - now '+vals[n-1]));return c}
+
+async function block(b,card,reload){
+  if(b.t==='text'){card.append(el('div','sub',b.text));return}
+  if(b.t==='button'){const x=el('button','ic pri',b.label);x.onclick=()=>run(b.action,{},reload);card.append(x);return}
+  if(b.t==='form'){
+    if(b.title)card.append(el('h3',null,b.title));
+    const f=el('div','form'),inp={};
+    for(const fl of b.fields){
+      if(fl.kind==='bool'){const l=el('label','sub'),c=el('input');c.type='checkbox';inp[fl.k]=c;l.append(c,' '+fl.label);f.append(l);continue}
+      const i=el('input');i.placeholder=fl.label;i.value=fl.value||'';if(fl.kind==='password')i.type='password';if(fl.kind==='number')i.type='number';inp[fl.k]=i;f.append(i)}
+    const out=el('div'),go=el('button','ic pri',b.submit.label);
+    go.onclick=async()=>{
+      const v={};for(const [k,i] of Object.entries(inp)){const x=i.type==='checkbox'?i.checked:i.value.trim();if(x!==''&&x!==false||i.type==='checkbox')v[k]=i.type==='number'&&x!==''?+x:x}
+      if(b.submit.method==='GET'){
+        const r=await api(b.submit.path+'?'+new URLSearchParams(v));if(!r.ok)return say(await detail(r,'Failed'));
+        out.textContent='';const d=await r.json();let rows=d;for(const k of sub(b.submit.show?.path))rows=rows?.[k];
+        rows=rowsOf(rows);if(!rows.length)out.append(el('div','empty','Nothing found'));
+        for(const row of rows){const r1=el('div','row');
+          if(row.id&&b.submit.show?.path==='photos'){const im=el('img','th');thumb(row.id).then(u=>{if(u)im.src=u});r1.append(im)}
+          const t=el('div','t',tpl(b.submit.show?.title,row));t.append(el('div','sub',tpl(b.submit.show?.sub,row)));r1.append(t);out.append(r1)}
+      }else{const body=JSON.stringify(Object.assign({},b.submit.body||{},v));
+        const r=await api(b.submit.path,{method:b.submit.method||'POST',body});
+        if(!r.ok)return say(await detail(r,'Failed'));say('Saved');reload()}};
+    f.append(go);card.append(f,out);return}
+  let d;try{d=await fetchSrc(b)}catch(e){card.append(el('div','empty',e.message==='auth'?'':e.message));return}
+  if(b.t==='kv'){for(const [l,t] of b.rows){const r=el('div','row'),k=el('div','t',l),v=el('div','sub',tpl(t,d));r.append(k,v);card.append(r)}return}
+  if(b.t==='chart'){card.append(chart((d&&d[b.y])||[],b.label));return}
+  if(b.t==='list'){
+    const rows=rowsOf(d);if(!rows.length){card.append(el('div','empty',b.empty||'Nothing here'));return}
+    for(const row of rows){const r=el('div','row'),t=el('div','t',tpl(b.title,row));
+      const s=tpl(b.sub,row);if(s)t.append(el('div','sub',s));r.append(t,acts(b.row_actions,row,reload));card.append(r)}}
+}
+
+let leaf=null;
+async function thumb(id){try{const r=await api('/v1/photos/'+encodeURIComponent(id)+'/thumb?size=160');return r.ok?URL.createObjectURL(await r.blob()):''}catch(_){return ''}}
+async function photoMap(card){
+  const m=el('div');m.id='map';card.append(m);if(leaf){leaf.remove();leaf=null}
+  leaf=L.map(m).setView([30,0],2);
+  const T=L.GridLayer.extend({createTile(c,done){const im=document.createElement('img');
+    api('/v1/photos/tile/'+c.z+'/'+c.x+'/'+c.y).then(r=>r.ok?r.blob():null).then(b=>{if(b)im.src=URL.createObjectURL(b);done(null,im)}).catch(()=>done(null,im));return im}});
+  leaf.addLayer(new T({maxZoom:18}));
+  const load=async()=>{const bd=leaf.getBounds(),z=leaf.getZoom();
+    const r=await api('/v1/photos/map?zoom='+z+'&box='+[bd.getSouth(),bd.getWest(),bd.getNorth(),bd.getEast()].join(','));if(!r.ok)return;
+    for(const c of (await r.json()).clusters||[])L.circleMarker([c.lat,c.lon],{radius:6+Math.min(12,Math.log2(c.n+1)*3),color:'#c96442'}).addTo(leaf).bindTooltip(String(c.n))};
+  leaf.on('moveend',load);load()}
+
+async function open(id){
+  const r=await api('/v1/panel/'+encodeURIComponent(id));if(!r.ok)return say(await detail(r,'Not available'));
+  const p=await r.json();$('#ttl').textContent=p.title;$('#back').onclick=e=>{e.preventDefault();home()};
+  const m=$('#m'),draw=async()=>{m.textContent='';
+    const bs=p.blocks;let card=null;
+    for(const b of bs){card=el('div','card');m.append(card);await block(b,card,draw)}
+    if(p.id==='photos'){const c=el('div','card');c.append(el('h3',null,'Map'));m.append(c);photoMap(c)}
+    if(p.id==='sandbox'){const c=el('div','card'),a=el('a','ic pri','Open the terminal page');a.href='/ui/sandbox';c.append(a);m.append(c)}
+    if(p.id==='retro'){const c=el('div','card'),a=el('a','ic pri','Open the Retro page');a.href='/ui/retro';c.append(a);m.append(c)}
+    if(p.id==='setup'){const c=el('div','card'),a=el('a','ic pri','Open the Setup page');a.href='/ui/setup';c.append(a);m.append(c)}};
+  draw()}
+async function home(){
+  $('#ttl').textContent='More';try{$('#back').onclick=null}catch(_){}
+  const m=$('#m');m.textContent='';const r=await api('/v1/panels');if(!r.ok){m.append(el('div','empty','Could not load'));return}
+  const ps=(await r.json()).panels,c=el('div','card pick');
+  if(!ps.length)c.append(el('div','empty','Nothing is switched on for this account.'));
+  for(const p of ps){const a=el('a');a.append(el('div',null,p.title),el('div','sub',p.sub));a.onclick=()=>open(p.id);c.append(a)}
+  m.append(c)}
+home();
+</script>
+</body></html>

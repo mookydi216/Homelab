@@ -1,0 +1,240 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+        <!-- 2026-11-23: shared offline downloads between the Homelab apps (OfflineShare.kt). Signature level: only apps
+         signed with the same key may read them. -->
+    <permission android:name="dev.homelab.permission.OFFLINE" android:protectionLevel="signature" />
+    <uses-permission android:name="dev.homelab.permission.OFFLINE" />
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- 2026-12-19: NFC tags that start something (NfcTags.kt) -->
+    <uses-permission android:name="android.permission.NFC" />
+    <uses-feature android:name="android.hardware.nfc" android:required="false" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
+    <!-- listen-to-book: keeps reading aloud after the Reader screen is backgrounded or closed -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- auto-sync: read the camera roll (with GPS tags) and upload as a data-sync foreground job -->
+    <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+    <uses-permission android:name="android.permission.READ_MEDIA_VISUAL_USER_SELECTED" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION" />
+    <!-- find my phone: only used while "Share this phone's location" is on -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- class recorder (H6): records a lesson with the screen off -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- updates from your own server (Settings -> App updates) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- TV & console page: list paired Bluetooth devices for console music (Android 12+) -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <!-- Own surround sound: the phone microphone measures a calibration chirp while you walk the room -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <!-- find my phone (F60): the camera flash blinks only while a ring is active -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 3.91: a copy of texts, calls and contacts on the owner's own server (asked for only when the owner presses the button) -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-feature android:name="android.hardware.camera.flash" android:required="false" />
+
+    <!-- Android 11+ only lets the app see Moonlight if it says so here. -->
+    <queries>
+        <!-- 2026-12-01: app names for Screen recall's skip list and timeline (launchable apps only) -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <package android:name="dev.homelab.gallery" />
+        <package android:name="com.limelight" />
+        <package android:name="dev.homelab.phone" />
+        <package android:name="dev.homelab.notes" />
+        <package android:name="dev.homelab.books" />
+        <package android:name="dev.homelab.claude" />
+        <package android:name="dev.homelab.localai" />
+        <package android:name="dev.homelab.music" />
+        <package android:name="dev.homelab.video" />
+        <!-- 2.66: "Turn on Tailscale" when a big file would otherwise go through the tunnel -->
+        <package android:name="com.tailscale.ipn" />
+        <!-- 2.69 Find anything: open a mesh message / Claude conversation in its own app -->
+        <package android:name="dev.t1000e.companion" />
+        <package android:name="dev.clawatch.phone" />
+    </queries>
+
+    <application
+        android:name=".App"
+        android:allowBackup="false"
+        android:icon="@mipmap/ic_launcher"
+        android:label="@string/app_name"
+        android:supportsRtl="true"
+        android:networkSecurityConfig="@xml/network_security_config"
+        android:theme="@android:style/Theme.Material.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:windowSoftInputMode="adjustResize">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+            <!-- 2026-11-30: long-press shortcuts "Ask Homelab" (voice) and "Tor browser" -->
+            <meta-data android:name="android.app.shortcuts" android:resource="@xml/shortcuts" />
+            <!-- Share menu, "Send to Homelab" (2.63): links, text, any files, one or many -->
+            <intent-filter android:label="Send to Homelab">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <!-- 2026-12-19: a Homelab NFC tag (read from a tag only; no BROWSABLE, so no web page can send this) -->
+            <intent-filter>
+                <action android:name="android.nfc.action.NDEF_DISCOVERED" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="homelab" android:host="tag" />
+            </intent-filter>
+            <!-- 2026-12-07: 2FA setup links (a QR scanned with the camera) open the Authenticator -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="otpauth" />
+                <data android:scheme="otpauth-migration" />
+            </intent-filter>
+            <!-- Torrents (2.60): magnet links and .torrent files go to the server's qBittorrent -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="magnet" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="application/x-bittorrent" />
+            </intent-filter>
+        </activity>
+
+        <!-- 2026-12-19 password manager: suggests and saves logins in apps and browsers (chosen by the owner in the phone's settings) -->
+        <service android:name=".HomelabAutofillService" android:exported="true" android:label="Homelab passwords"
+            android:permission="android.permission.BIND_AUTOFILL_SERVICE">
+            <intent-filter><action android:name="android.service.autofill.AutofillService" /></intent-filter>
+            <meta-data android:name="android.autofill" android:resource="@xml/homelab_autofill" />
+        </service>
+        <activity android:name=".VaultFillActivity" android:exported="false" android:excludeFromRecents="true" android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:windowSoftInputMode="adjustResize" />
+
+        <!-- Files (2.60): a downloaded document or APK handed to another app / the installer -->
+        <provider android:name="androidx.core.content.FileProvider" android:authorities="${applicationId}.files"
+            android:exported="false" android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths" />
+        </provider>
+
+        <!-- DNS blocker (R14): the phone's DNS questions go to the server's block list -->
+        <service android:name=".DnsVpnService" android:exported="false" android:permission="android.permission.BIND_VPN_SERVICE">
+            <intent-filter><action android:name="android.net.VpnService" /></intent-filter>
+        </service>
+        <receiver android:name=".OfflineActionReceiver" android:exported="false" />   <!-- 2026-12-08 improvement 4 -->
+        <!-- 2026-12-08 improvement 11: Quick Settings tiles -->
+        <service android:name=".HushTile" android:exported="true" android:label="Hush" android:icon="@drawable/ic_tile_hush"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".FocusTile" android:exported="true" android:label="Focus" android:icon="@drawable/ic_tile_focus"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".WakePcTile" android:exported="true" android:label="Wake PC" android:icon="@drawable/ic_tile_wakepc"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".NoServerTile" android:exported="true" android:label="No server" android:icon="@drawable/ic_tile_noserver"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>
+        </service>
+        <service android:name=".AlertService" android:exported="false" android:foregroundServiceType="remoteMessaging" />
+        <!-- 2026-12-01 phone Screen recall (owner request; switched on by the owner in Settings > Accessibility) -->
+        <service android:name=".RecallAccessibilityService" android:exported="false"
+            android:label="@string/recall_accessibility_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/recall_accessibility" />
+        </service>
+        <service android:name=".ClassRecorderService" android:exported="false" android:foregroundServiceType="microphone" />
+        <!-- 2026-12-07 (owner pick 39): the sky as the phone's live wallpaper -->
+        <service android:name=".SkyWallpaperService" android:exported="true" android:label="@string/sky_wallpaper_label"
+            android:permission="android.permission.BIND_WALLPAPER">
+            <intent-filter><action android:name="android.service.wallpaper.WallpaperService" /></intent-filter>
+            <meta-data android:name="android.service.wallpaper" android:resource="@xml/sky_wallpaper" />
+        </service>
+        <service android:name=".ReadAloudService" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+        <service android:name=".AudiobookGenService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <!-- UnifiedPush (F1): the connector delivers new endpoints and messages here -->
+        <service android:name=".HomelabPushService" android:exported="false">
+            <intent-filter>
+                <action android:name="org.unifiedpush.android.connector.PUSH_EVENT" />
+            </intent-filter>
+        </service>
+
+        <!-- WorkManager's own foreground service, typed for the sync worker -->
+        <service android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync" tools:node="merge" />
+
+        <!-- Home screen widgets (2.63) -->
+        <receiver android:name=".StatusWidget" android:exported="true" android:label="Homelab status">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_status_info" />
+        </receiver>
+        <receiver android:name=".QuickWidget" android:exported="true" android:label="Homelab quick actions">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_quick_info" />
+        </receiver>
+        <receiver android:name=".ContinueWidget" android:exported="true" android:label="Homelab continue">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_continue_info" />
+        </receiver>
+        <receiver android:name=".DownloadsWidget" android:exported="true" android:label="Homelab downloads">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_downloads_info" />
+        </receiver>
+        <receiver android:name=".HealthWidget" android:exported="true" android:label="Homelab health">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_health_info" />
+        </receiver>
+        <receiver android:name=".AlertWidget" android:exported="true" android:label="Homelab alerts">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_alerts_info" />
+        </receiver>
+        <receiver android:name=".WidgetActionReceiver" android:exported="false" />
+        <receiver android:name=".AccessActionReceiver" android:exported="false" />
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
+        <receiver android:name=".RingStopReceiver" android:exported="false" />
+        <!-- 3.91: calendar reminders (alarms of this app only), and the clock app's next alarm for the lamps' sunrise -->
+        <receiver android:name=".AgendaReminderReceiver" android:exported="false" />
+        <receiver android:name=".NextAlarmReceiver" android:exported="true">
+            <intent-filter><action android:name="android.app.action.NEXT_ALARM_CLOCK_CHANGED" /></intent-filter>
+        </receiver>
+        <receiver android:name=".WifiJoinReceiver" android:exported="false" />
+
+        <receiver android:name=".BootReceiver" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+            </intent-filter>
+        </receiver>
+            <provider android:name="dev.homelab.phone.OfflineShareProvider" android:authorities="${applicationId}.offline"
+            android:exported="true" android:permission="dev.homelab.permission.OFFLINE" />
+    </application>
+</manifest>

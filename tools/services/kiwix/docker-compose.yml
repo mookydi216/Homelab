@@ -1,0 +1,17 @@
+# Kiwix: the offline Vault's ZIMs (Wikipedia, Stack Overflow, WikiMed, Gutenberg ...) readable in any browser.
+# http://<server>:8288  - add a ZIM to ~/Vault/kiwix and restart this container.
+name: kiwix
+services:
+  kiwix:
+    container_name: kiwix
+    image: ghcr.io/kiwix/kiwix-serve:3.7.0
+    # skip ZIMs still being downloaded (they have a .aria2 file next to them): one unfinished file stopped the whole server
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - 'cd /data && set -- && for f in *.zim; do [ -e "$$f.aria2" ] || set -- "$$@" "$$f"; done && exec /usr/local/bin/kiwix-serve --port=8080 "$$@"'
+    volumes:
+      - ${HOME_DIR:-/home/USER}/Vault/kiwix:/data:ro
+    ports:
+      - '8288:8080'
+    restart: unless-stopped
+    mem_limit: 512m

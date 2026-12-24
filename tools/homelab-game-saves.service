@@ -1,0 +1,12 @@
+[Unit]
+Description=Homelab: PC-game save bridge (Steam Stardew Valley <-> handheld saves)
+After=default.target
+
+[Service]
+ExecStart=%h/.venvs/homelab-agent/bin/python %h/homelab/agent/game_save_bridge.py
+Nice=10
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=default.target

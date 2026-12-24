@@ -1,0 +1,12 @@
+H	Battery
+I	78%	3 h 41 m left	Using 2.31 W
+G	perf/battery	Battery use of your games	
+H	Performance settings
+W	profile	Use per-game profile	1	Only for: Moss Kingdom
+T	hud	Performance overlay	3	OFF,FPS,MORE,ALL
+T	fps	Frame limit	6	10,15,20,25,30,35,40,45,50,55,60
+W	nolimit	Disable frame limit	0
+W	tear	Disable V-sync	0	Faster response, the picture may split
+W	auto	Auto power	1	Holds the frame limit with the lowest processor and graphics speed
+W	tdp	Power limit	1	Lowers the speeds until the whole console uses less than this
+T	tdpw	Watts	3	1.5,2,2.5,3,3.5,4,5

@@ -1,0 +1,14 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+C = client(); on = C.ra_setting("cheevos_enable") == "true"; user = C.ra_setting("cheevos_username")  # noqa: E702
+if VERB == "page":
+    switch("cheevos_enable", "Achievements", on, "From RetroAchievements.org, for RetroArch games")
+    info("Account", user or "Not signed in", "" if user else "Sign in: RetroArch menu, Settings, Achievements")
+    switch("cheevos_hardcore_mode_enable", "Hardcore mode", C.ra_setting("cheevos_hardcore_mode_enable") == "true", "No save states or cheats, worth more points")
+    switch("cheevos_badges_enable", "Show the badge pictures", C.ra_setting("cheevos_badges_enable") == "true")
+    if playing().get("running"): do("list", "List of this game", "", "Opens RetroArch's menu: Achievements")  # noqa: E701
+elif ID == "list": in_game("menu")  # noqa: E701
+elif playing().get("retroarch"): say("Close the game first: RetroArch would undo this"); again()  # noqa: E701,E702
+else: C.ra_set(ID, "true" if VALUE == "1" else "false"); say("From the next game")  # noqa: E701,E702

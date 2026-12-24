@@ -1,0 +1,23 @@
+# Portable workspace settings for the pen (copy to workspace.toml on the pen).
+# These let the pen launch a desktop WITHOUT rebooting the borrowed PC and without
+# installing anything on it. Put the actual programs in pen/tools/ (portable builds),
+# or have them on the host's PATH.
+
+# ---- Linux desktop in a VM (QEMU), booted from a disk image on the pen ----
+# Installed apps + settings persist in vm/<name>.qcow2 on the pen. Use a USB 3.x SSD for
+# usable speed. Hardware acceleration (whpx on Windows, kvm on Linux, hvf on macOS) needs
+# privileges the borrowed PC may not grant; without it, it falls back to slow emulation.
+[linux]
+name = "pen-linux"
+ram_mb = 4096
+cpus = 2
+disk_gb = 20
+# iso = "iso/linuxmint.iso"     # a Linux ISO (on the pen) to install the first time
+# accel = "whpx"                # force an accelerator; default auto-detects (whpx/kvm/hvf/tcg)
+# display = "sdl"               # sdl | gtk | cocoa
+
+# ---- RustDesk to your own PC (usually faster and lighter than a VM) ----
+# Leave your real desktop at home and reach it. Put a portable RustDesk in pen/tools/.
+# Its config is kept on the pen (rustdesk-config/) so nothing is left in the host profile.
+[rustdesk]
+# peer_id = "123456789"         # your home PC's RustDesk ID (auto-connect on launch)

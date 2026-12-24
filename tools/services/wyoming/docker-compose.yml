@@ -1,0 +1,32 @@
+# Wyoming voice pieces for a fully local voice assistant in Home Assistant:
+#   whisper  (speech -> text, language @VOICE_LANG@)  port 10300
+#   piper    (text -> speech, voice @PIPER_VOICE@) port 10200
+#   openwakeword (wake word @WAKE_WORD@) port 10400
+services:
+  whisper:
+    image: rhasspy/wyoming-whisper:latest
+    container_name: wyoming-whisper
+    command: --model small-int8 --language @VOICE_LANG@ --beam-size 1
+    ports:
+      - "10300:10300"
+    volumes:
+      - ./whisper-data:/data
+    restart: unless-stopped
+  piper:
+    image: rhasspy/wyoming-piper:latest
+    container_name: wyoming-piper
+    command: --voice @PIPER_VOICE@
+    ports:
+      - "10200:10200"
+    volumes:
+      - ./piper-data:/data
+    restart: unless-stopped
+  openwakeword:
+    image: rhasspy/wyoming-openwakeword:latest
+    container_name: wyoming-openwakeword
+    command: --preload-model @WAKE_WORD@
+    ports:
+      - "10400:10400"
+    volumes:
+      - ./openwakeword-data:/data
+    restart: unless-stopped

@@ -1,0 +1,12 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+C = client(); st = C.State(); b = C.first_working_server(st); N = C.call(st, b, "GET", "/v1/retro/notes")["notes"]; p = playing(); k = f"{p.get('system')}/{p.get('rom')}" if p.get("rom") else ""  # noqa: E702
+if VERB == "page":
+    if k: info(p["name"], "", (N.get(k) or {}).get("text", "No note yet")[:190]); text("add", "Add a line"); do("clear", "Clear this note")  # noqa: E701,E702
+    head("All notes")
+    for g, x in sorted(N.items(), key=lambda i: -i[1].get("at", 0))[:30]: info(Path(g).stem, ago(x.get("at")), x.get("text", "")[:190])  # noqa: E701
+elif k:
+    t = "" if ID == "clear" else ((N.get(k) or {}).get("text", "") + "\n" + VALUE).strip()
+    C.call(st, b, "POST", "/v1/retro/notes", json.dumps({"game": k, "text": t}).encode()); again()  # noqa: E702

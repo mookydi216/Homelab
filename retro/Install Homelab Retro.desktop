@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Install Homelab Retro
+Comment=First-time setup: pairs with your Homelab server and turns on background sync
+Exec=sh -c 'k="$1"; d="${k%/*}"; [ -f "$d/retro-sync-client.py" ] || d=$(find "$HOME" /run/media/*/* /media/*/* /storage/emulated/0 /storage/* -maxdepth 5 -iname retro-sync-client.py 2>/dev/null | head -1 | xargs -r dirname); if [ -z "$d" ] || [ ! -f "$d/retro-sync-client.py" ]; then echo "Could not find retro-sync-client.py anywhere under $HOME or a mounted SD card."; echo "Open a terminal in the folder you copied it to and run: sh install.sh"; read -r _wait; else (cd "$d" && sh install.sh && if python3 -c "import pygame" 2>/dev/null; then python3 retro-gui.py; else python3 retro-sync-client.py menu; echo; echo "(press enter to close this window)"; read -r _wait; fi); fi' sh "%k"
+Icon=utilities-terminal
+Terminal=true
+Categories=Game;

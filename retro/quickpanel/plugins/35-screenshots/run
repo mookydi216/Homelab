@@ -1,0 +1,16 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+C = client(); S = sorted((f for d in C._shot_dirs() for f in (*d.glob("*.png"), *d.glob("*.jpg"))), key=lambda f: -f.stat().st_mtime)  # noqa: E702
+if VERB == "page":
+    if playing().get("retroarch"): do("take", "Take one")  # noqa: E701
+    if S: do("send", "Send all to phone"); do("old", "Delete those older than a month")  # noqa: E701,E702
+    head(f"{len(S)} on this console" if S else "None yet")
+    for f in S[:40]: info(re.sub(r"[-_]\d{6}[-_]\d{6}$", "", f.stem), ago(f.stat().st_mtime))  # noqa: E701
+elif ID == "take": in_game("screenshot")  # noqa: E701
+elif ID == "send": st = C.State(); C._send_screenshots(st, C.first_working_server(st)); st.save(); say("Sent. They are on your phone, under Handhelds.")  # noqa: E701,E702
+elif ID == "old":
+    n = [f for f in S if time.time() - f.stat().st_mtime > 30 * 86400]
+    for f in n: f.unlink()  # noqa: E701
+    say(f"{len(n)} deleted"); again()  # noqa: E702

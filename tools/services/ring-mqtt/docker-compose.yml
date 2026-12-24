@@ -1,0 +1,26 @@
+# ring-mqtt - Ring doorbell / cameras on the local network, through the Mosquitto broker into Home Assistant
+# (auto-discovered devices) and the Homelab agent (motion / doorbell alerts, local clips, live view).
+#   :55123  web page for the ONE-TIME Ring login (email + password + 2FA code). After login the refresh token is kept
+#           in ./data/ring-state.json (mode 600, full access to the Ring account - keep it private) and renews itself.
+#   :8554   RTSP live streams  rtsp://rtsp:<password>@<server>:8554/<camera_id>_live   (password in credentials.txt)
+#           <camera_id>_event = Ring's recorded events (needs a Ring Protect plan).
+# Config: ./data/config.json (mqtt login, RTSP login). Logs: docker logs ring-mqtt
+services:
+  ring-mqtt:
+    image: tsightler/ring-mqtt:latest
+    container_name: ring-mqtt
+    restart: unless-stopped
+    ports:
+      - "8554:8554"
+      - "55123:55123"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      - TZ=${TZ:-UTC}
+    volumes:
+      - ./data:/data
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"
+    mem_limit: 384m

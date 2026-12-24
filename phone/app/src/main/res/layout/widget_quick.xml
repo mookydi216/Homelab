@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal"
+    android:background="@drawable/widget_bg" android:padding="6dp" android:gravity="center">
+    <TextView android:id="@+id/q1" style="@style/WidgetBtn" />
+    <TextView android:id="@+id/q2" style="@style/WidgetBtn" />
+    <TextView android:id="@+id/q3" style="@style/WidgetBtn" />
+    <TextView android:id="@+id/q4" style="@style/WidgetBtn" />
+</LinearLayout>

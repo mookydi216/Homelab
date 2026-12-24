@@ -1,0 +1,152 @@
+#!/usr/bin/python3 -I
+"""Root helper for the Homelab app's Wi-Fi page (installed to /usr/local/sbin/homelab-wifi by install.sh,
+allowed for the agent's account by /etc/sudoers.d/homelab-wifi). Never prints a password.
+
+  homelab-wifi status                 -> {"iface", "ssid", "state", "saved": [ssid...]}
+  homelab-wifi scan                   -> {"networks": [{"ssid", "signal", "secure"}]}
+  homelab-wifi add <ssid>             password on stdin (empty = open network). Keeps the other saved networks,
+                                      applies, and puts the old config back if the server loses its network.
+  homelab-wifi forget <ssid>          (refuses to forget the network the server is on right now)
+  homelab-wifi use <ssid>             join that saved network now (no settings change; e.g. the camera's own Wi-Fi)
+  homelab-wifi release                go back to choosing among all saved networks (home / hotspot)
+"""
+import json
+import os
+import shutil
+import subprocess
+import sys
+import time
+
+import yaml
+
+CONF = "/etc/netplan/00-installer-config.yaml"
+BACKUP = "/etc/netplan/.homelab-wifi-backup.yaml"
+
+
+def out(obj, code=0):
+    print(json.dumps(obj))
+    sys.exit(code)
+
+
+def load():
+    with open(CONF) as f:
+        return yaml.safe_load(f) or {}
+
+
+def wifi_iface(cfg):
+    w = (cfg.get("network") or {}).get("wifis") or {}
+    if w:
+        return next(iter(w))
+    for n in sorted(os.listdir("/sys/class/net")):
+        if os.path.isdir(f"/sys/class/net/{n}/wireless"):
+            return n
+    out({"error": "this server has no Wi-Fi card"}, 2)
+
+
+def run(*a, timeout=30):
+    return subprocess.run(a, capture_output=True, text=True, timeout=timeout)
+
+
+def current_ssid(iface):
+    r = run("wpa_cli", "-i", iface, "status")
+    kv = dict(l.split("=", 1) for l in r.stdout.splitlines() if "=" in l)
+    return kv.get("ssid", ""), kv.get("wpa_state", "")
+
+
+def online(iface):
+    for _ in range(20):
+        time.sleep(3)
+        r = run("ip", "-4", "route", "show", "default")
+        if r.stdout.strip() and run("ping", "-c1", "-W2", "1.1.1.1").returncode == 0:
+            return True
+    return False
+
+
+def save_apply(cfg, iface):
+    shutil.copy2(CONF, BACKUP)
+    tmp = CONF + ".new"
+    with open(tmp, "w") as f:
+        yaml.safe_dump(cfg, f, default_flow_style=False, sort_keys=False)
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, CONF)
+    g = run("netplan", "generate")
+    if g.returncode != 0:
+        shutil.copy2(BACKUP, CONF)
+        out({"error": "netplan refused the change: " + g.stderr.strip()[:200]}, 1)
+    run("netplan", "apply", timeout=90)
+    if not online(iface):
+        shutil.copy2(BACKUP, CONF)
+        run("netplan", "apply", timeout=90)
+        out({"error": "the server lost its connection, so the old Wi-Fi settings were put back"}, 1)
+
+
+def main():
+    if len(sys.argv) < 2:
+        out({"error": "usage: status | scan | add <ssid> | forget <ssid>"}, 2)
+    cmd = sys.argv[1]
+    cfg = load()
+    iface = wifi_iface(cfg)
+    aps = (((cfg.get("network") or {}).get("wifis") or {}).get(iface) or {}).get("access-points") or {}
+    if cmd == "status":
+        ssid, state = current_ssid(iface)
+        out({"iface": iface, "ssid": ssid, "state": state, "saved": sorted(aps)})
+    if cmd == "scan":
+        run("wpa_cli", "-i", iface, "scan")
+        time.sleep(4)
+        r = run("wpa_cli", "-i", iface, "scan_results")
+        best = {}
+        for line in r.stdout.splitlines()[1:]:
+            p = line.split("\t")
+            if len(p) < 5 or not p[4].strip():
+                continue
+            ssid, sig = p[4], int(p[2]) if p[2].lstrip("-").isdigit() else -100
+            if ssid not in best or sig > best[ssid]["signal"]:
+                best[ssid] = {"ssid": ssid, "signal": sig, "secure": any(k in p[3] for k in ("WPA", "WEP", "SAE")),
+                              "saved": ssid in aps}
+        out({"networks": sorted(best.values(), key=lambda n: -n["signal"])})
+    if cmd == "use":
+        if len(sys.argv) < 3 or sys.argv[2] not in aps:
+            out({"error": "save that network first"}, 2)
+        r = run("wpa_cli", "-i", iface, "list_networks")
+        nid = next((l.split("\t")[0] for l in r.stdout.splitlines()[1:] if len(l.split("\t")) > 1 and l.split("\t")[1] == sys.argv[2]), None)
+        if nid is None:
+            out({"error": "wpa_supplicant doesn't know that network yet"}, 1)
+        run("wpa_cli", "-i", iface, "select_network", nid)
+        for _ in range(20):
+            time.sleep(1.5)
+            ssid, state = current_ssid(iface)
+            if ssid == sys.argv[2] and state == "COMPLETED":
+                break
+        ssid, state = current_ssid(iface)
+        out({"ok": ssid == sys.argv[2], "ssid": ssid, "state": state})
+    if cmd == "release":
+        run("wpa_cli", "-i", iface, "enable_network", "all")
+        run("wpa_cli", "-i", iface, "reassociate")
+        time.sleep(6)
+        ssid, state = current_ssid(iface)
+        out({"ok": True, "ssid": ssid, "state": state})
+    if cmd in ("add", "forget"):
+        if len(sys.argv) < 3 or not sys.argv[2].strip() or len(sys.argv[2]) > 32:
+            out({"error": "give the network name (1-32 characters)"}, 2)
+        ssid = sys.argv[2]
+        net = cfg.setdefault("network", {"version": 2})
+        w = net.setdefault("wifis", {}).setdefault(iface, {"dhcp4": True})
+        aps = w.setdefault("access-points", {})
+        if cmd == "add":
+            pw = sys.stdin.readline().rstrip("\n")
+            if pw and not 8 <= len(pw) <= 63:
+                out({"error": "Wi-Fi passwords are 8 to 63 characters"}, 2)
+            aps[ssid] = {"password": pw} if pw else {}
+        else:
+            if ssid not in aps:
+                out({"error": "that network is not saved"}, 2)
+            if current_ssid(iface)[0] == ssid and len(aps) == 1:
+                out({"error": "that is the only saved network and the server is on it"}, 2)
+            del aps[ssid]
+        save_apply(cfg, iface)
+        ssid_now, state = current_ssid(iface)
+        out({"ok": True, "ssid": ssid_now, "state": state, "saved": sorted(aps)})
+    out({"error": "unknown command"}, 2)
+
+
+main()

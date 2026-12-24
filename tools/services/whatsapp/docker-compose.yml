@@ -1,0 +1,21 @@
+# WhatsApp gateway for the assistant (WAHA, https://waha.devlike.pro). NOT started by the installer: the owner links it
+# once by scanning a QR code (see README.md). Needs  WHATSAPP_API_KEY  and  WEBHOOK_SECRET  in .env (same values as
+# config.toml [whatsapp] api_key / webhook_secret).
+services:
+  waha:
+    image: devlikeapro/waha:latest
+    container_name: homelab-whatsapp
+    restart: unless-stopped
+    network_mode: host                      # reaches the agent on 127.0.0.1:8791; the API listens on 127.0.0.1 only
+    mem_limit: 1g
+    environment:
+      WHATSAPP_API_PORT: "3010"
+      WAHA_HTTP_HOST: "127.0.0.1"
+      WHATSAPP_API_KEY: "${WHATSAPP_API_KEY:?set in .env}"
+      WAHA_DASHBOARD_ENABLED: "false"
+      WHATSAPP_HOOK_URL: "http://127.0.0.1:8791/v1/whatsapp/webhook/${WEBHOOK_SECRET:?set in .env}"
+      WHATSAPP_HOOK_EVENTS: "message.any"   # message.any: also the owner's own "Message yourself" chat
+      WHATSAPP_DEFAULT_ENGINE: "WEBJS"
+      WAHA_MEDIA_STORAGE: "LOCAL"
+    volumes:
+      - ./sessions:/app/.sessions

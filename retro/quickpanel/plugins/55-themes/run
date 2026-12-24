@@ -1,0 +1,33 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+F = Path("/home/ark/.emulationstation/es_settings.cfg"); D = [Path(d) for d in ("/home/ark/.emulationstation/themes", "/etc/emulationstation/themes", "/roms/themes", "/roms2/themes")]  # noqa: E702
+T = sorted({t.name for d in D if d.is_dir() for t in d.iterdir() if t.is_dir() and not t.name.startswith(".")}, key=str.lower)
+
+
+def es(k):
+    m = re.search(r'name="%s" value="([^"]*)"' % k, F.read_text(errors="replace")) if F.exists() else None; return m.group(1) if m else ""  # noqa: E702
+
+
+def es_set(kind, k, v):
+    """The menu writes its settings when it closes, so it is closed first and started again after."""
+    if playing().get("running"): say("Close the game first"); return  # noqa: E701,E702
+    import html
+    run("sudo", "-n", "systemctl", "stop", "emulationstation"); t = F.read_text(errors="replace"); ln = f'<{kind} name="{k}" value="{html.escape(v, True)}" />'  # noqa: E702
+    b = F.with_name("es_settings.cfg.quickpanel-bak")
+    if not b.exists(): shutil.copy2(F, b)  # noqa: E701
+    t, n = re.subn(r'<\w+ name="%s" value="[^"]*"\s*/>' % k, lambda _m: ln, t)
+    if not n: t = t.rstrip() + "\n" + ln + "\n" if "</config>" not in t else t.replace("</config>", "\t" + ln + "\n</config>")  # noqa: E701
+    F.write_text(t); run("sudo", "-n", "systemctl", "start", "emulationstation"); say("Done, the menu starts again"); again()  # noqa: E702
+
+
+if VERB == "page" and not SUB:
+    page("theme", "Menu theme", es("ThemeSet"))  # noqa: E702
+    switch("sounds", "Menu sounds", es("EnableSounds") != "false"); switch("music", "Menu music", es("audio.bgmusic") != "false")  # noqa: E702
+elif VERB == "page":
+    title("Menu theme")
+    for t in T[:80]: do("t:" + t, t, "✓" if t == es("ThemeSet") else "")  # noqa: E701
+elif ID == "sounds": es_set("bool", "EnableSounds", "true" if VALUE == "1" else "false")  # noqa: E701
+elif ID == "music": es_set("bool", "audio.bgmusic", "true" if VALUE == "1" else "false")  # noqa: E701
+elif ID.startswith("t:") and ID[2:] in T: es_set("string", "ThemeSet", ID[2:])  # noqa: E701

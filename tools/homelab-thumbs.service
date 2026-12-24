@@ -1,0 +1,15 @@
+[Unit]
+Description=Homelab: pre-make photo/video thumbnails so the app shows them instantly
+After=default.target
+
+[Service]
+ExecStart=%h/.venvs/homelab-agent/bin/python %h/homelab/agent/warm_thumbs.py
+Nice=19
+IOSchedulingClass=idle
+CPUQuota=60%
+MemoryMax=1500M
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=default.target

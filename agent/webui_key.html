@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Homelab USB key</title>
+<style>
+  :root { --bg:#14161A; --surf:#1D2026; --line:#2E323B; --text:#E9EAEE; --mute:#9BA0AA; --acc:#8EA6FF; --bad:#F0605D; --good:#5CC8A8; color-scheme: dark; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .card { max-width: 460px; margin: 8vh auto 0; padding: 28px 24px; background: var(--surf); border: 1px solid var(--line); border-radius: 20px; }
+  h1 { font-size: 24px; margin: 0 0 6px; }
+  p { color: var(--mute); margin: 0 0 14px; }
+  button { font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: 11px 20px; background: var(--acc); color: #10131a; cursor: pointer; }
+  button.ghost { background: none; color: var(--mute); border: 1px solid var(--line); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
+  input { font: inherit; width: 100%; box-sizing: border-box; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line); background: var(--bg); color: var(--text); letter-spacing: .3em; margin-bottom: 12px; }
+  .msg { min-height: 1.5em; font-size: 14px; }
+  .bad { color: var(--bad); } .good { color: var(--good); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  #frame { position: fixed; inset: 0; width: 100%; height: 100%; border: 0; background: var(--bg); }
+  #bar { position: fixed; right: 12px; bottom: 12px; z-index: 5; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<div class="card" id="start">
+  <h1>Homelab USB key</h1>
+  <p>Plug the T-Dongle into this computer, then connect it. The app runs from the dongle and the dongle locks
+     everything it sends, so nothing is installed or kept on this computer.</p>
+  <div id="nosupport" class="bad" hidden>This needs Chrome or Edge on a computer (they can talk to USB devices). Firefox and Safari can't.</div>
+  <div class="row" id="step1"><button id="connect">Connect the dongle</button></div>
+  <div id="step2" hidden>
+    <p>Type the dongle's PIN.</p>
+    <input id="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="32" aria-label="PIN">
+    <div class="row"><button id="unlock">Unlock</button></div>
+  </div>
+  <p class="msg" id="msg"></p>
+</div>
+<iframe id="frame" title="Homelab" hidden></iframe>
+<div id="bar" hidden><button class="ghost" id="done">Lock and finish</button></div>
+
+<script>
+'use strict';
+const $ = (id) => document.getElementById(id);
+const say = (t, cls) => { $('msg').textContent = t; $('msg').className = 'msg ' + (cls || ''); };
+let port = null, writer = null, reader = null, nextId = 1, inbuf = new Uint8Array(0), chain = Promise.resolve();
+const waiting = new Map();
+
+if (!('serial' in navigator) || !('serviceWorker' in navigator)) { $('nosupport').hidden = false; $('connect').disabled = true; }
+
+function frame(type, id, payload) {
+  const out = new Uint8Array(9 + payload.length);
+  out.set([72, 75, type, id & 255, id >> 8, payload.length & 255, (payload.length >> 8) & 255, (payload.length >> 16) & 255, (payload.length >>> 24) & 255]);
+  out.set(payload, 9);
+  return out;
+}
+
+// one request at a time on the wire; answers come back in order
+function cmd(type, payload) {
+  const id = nextId = (nextId % 65535) + 1;
+  const p = new Promise((resolve, reject) => {
+    const t = setTimeout(() => { waiting.delete(id); reject(new Error('The dongle did not answer')); }, 90000);
+    waiting.set(id, { resolve: (v) => { clearTimeout(t); resolve(v); }, reject: (e) => { clearTimeout(t); reject(e); } });
+  });
+  chain = chain.then(() => writer.write(frame(type, id, payload))).catch(() => {});
+  return p;
+}
+
+function feed(chunk) {
+  const b = new Uint8Array(inbuf.length + chunk.length);
+  b.set(inbuf); b.set(chunk, inbuf.length); inbuf = b;
+  for (;;) {
+    let s = 0;
+    while (s + 1 < inbuf.length && !(inbuf[s] === 72 && inbuf[s + 1] === 75)) s++;
+    if (s) inbuf = inbuf.slice(s);
+    if (inbuf.length < 9) return;
+    const type = inbuf[2], id = inbuf[3] | (inbuf[4] << 8);
+    const n = inbuf[5] | (inbuf[6] << 8) | (inbuf[7] << 16) | (inbuf[8] << 24);
+    if (inbuf.length < 9 + n) return;
+    const payload = inbuf.slice(9, 9 + n);
+    inbuf = inbuf.slice(9 + n);
+    const w = waiting.get(id);
+    if (!w) continue;
+    waiting.delete(id);
+    if (type === 0xff) w.reject(new Error(new TextDecoder().decode(payload)));
+    else w.resolve(payload);
+  }
+}
+
+async function readLoop() {
+  try {
+    for (;;) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (value) feed(value);
+    }
+  } catch (_) { /* unplugged */ }
+  finish('The dongle was unplugged. Everything is locked again.');
+}
+
+const enc = (s) => new TextEncoder().encode(s);
+const json = (u8) => JSON.parse(new TextDecoder().decode(u8));
+
+$('connect').onclick = async () => {
+  try {
+    port = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x303a }] });   // Espressif
+    await port.open({ baudRate: 115200, bufferSize: 1 << 20 });
+    writer = port.writable.getWriter();
+    reader = port.readable.getReader();
+    readLoop();
+    const info = json(await cmd(1, enc(String(Date.now()))));
+    if (!info.key) return say('This dongle has no key yet. Set it up in the Homelab app: Server › Machines › T-Dongle › USB key.', 'bad');
+    $('step1').hidden = true; $('step2').hidden = false; $('pin').focus();
+    say(info.tries < 8 ? info.tries + ' PIN tries left before the key is erased.' : '');
+  } catch (e) { say(e.message === 'No port selected by the user.' ? '' : 'Could not open the dongle: ' + e.message, 'bad'); }
+};
+
+$('pin').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('unlock').click(); });
+$('unlock').onclick = async () => {
+  const pin = $('pin').value; $('pin').value = '';
+  try {
+    await cmd(2, enc(pin));
+    say('Unlocked. Starting the app…', 'good');
+    await start();
+  } catch (e) { say(e.message, 'bad'); }
+};
+
+async function start() {
+  const reg = await navigator.serviceWorker.register('/ui/key/sw.js', { scope: '/ui/' });
+  await navigator.serviceWorker.ready;
+  if (!navigator.serviceWorker.controller) await new Promise((r) => navigator.serviceWorker.addEventListener('controllerchange', r, { once: true }));
+  (reg.active || navigator.serviceWorker.controller).postMessage({ t: 'on' });
+  try { sessionStorage.setItem('hl_s', 'usb-key'); } catch (_) {}
+  $('start').hidden = true; $('frame').hidden = false; $('bar').hidden = false;
+  $('frame').src = '/ui/app';
+}
+
+// the service worker asks this page to use the dongle
+navigator.serviceWorker && navigator.serviceWorker.addEventListener('message', async (e) => {
+  const d = e.data || {}, reply = e.ports[0];
+  try {
+    let out;
+    if (d.t === 'file') out = await cmd(3, enc(d.path));
+    else if (d.t === 'seal') {
+      const head = enc(d.m + '\n' + d.p + '\n'), body = new Uint8Array(d.body || []);
+      const p = new Uint8Array(head.length + body.length); p.set(head); p.set(body, head.length);
+      out = await cmd(4, p);
+    } else if (d.t === 'open') {
+      const p = new Uint8Array(12 + d.blob.length); p.set(d.nonce); p.set(d.blob, 12);
+      out = await cmd(5, p);
+    } else if (d.t === 'lock') { finish('Signed out. The dongle is locked.'); out = new Uint8Array(0); }
+    reply.postMessage({ data: out ? out.buffer : null }, out ? [out.buffer] : []);
+  } catch (err) { reply.postMessage({ error: String(err.message || err) }); }
+});
+
+let finished = false;
+async function finish(text) {
+  if (finished) return; finished = true;
+  try { await cmd(6, new Uint8Array(0)); } catch (_) {}
+  try { const regs = await navigator.serviceWorker.getRegistrations(); for (const r of regs) { r.active && r.active.postMessage({ t: 'off' }); await r.unregister(); } } catch (_) {}
+  try { sessionStorage.clear(); } catch (_) {}
+  try { reader && reader.cancel(); writer && writer.releaseLock(); port && await port.close(); } catch (_) {}
+  $('frame').src = 'about:blank'; $('frame').hidden = true; $('bar').hidden = true; $('start').hidden = false;
+  $('step1').hidden = false; $('step2').hidden = true; finished = false; port = null;
+  say(text || 'Locked. You can unplug the dongle.', 'good');
+}
+$('done').onclick = () => finish();
+window.addEventListener('pagehide', () => { navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister())); try { sessionStorage.clear(); } catch (_) {} });
+</script>
+</body>
+</html>

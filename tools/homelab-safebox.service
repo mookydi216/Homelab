@@ -1,0 +1,12 @@
+[Unit]
+Description=Homelab SafeBox: copy ~/SafeBox (SSD) to ~/.SafeBox-copy (hard drive) on every change
+After=default.target
+
+[Service]
+ExecStart=%h/homelab/tools/safebox-mirror.sh
+Restart=always
+RestartSec=30
+Nice=19
+
+[Install]
+WantedBy=default.target

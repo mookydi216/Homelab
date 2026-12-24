@@ -1,0 +1,36 @@
+#!/bin/bash
+# 2026-12-08 (owner: "make sure I can easily start Claude Code on error so it can fix the problem").
+#   fix-with-claude ["what is wrong"]      start (or show) a Claude Code session in tmux "claude-fix" with the recent errors
+#   fix-with-claude --auto "reason"        same, started by the watchdog; at most once every 6 h
+# Attach from SSH / the app's terminal:  tmux attach -t claude-fix      (Claude asks before anything risky)
+# Works even when the USB HDD (/home) is gone: then it uses the NVMe mirror of Claude Code's login and settings.
+set -u
+AUTO=0; [ "${1:-}" = "--auto" ] && { AUTO=1; shift; }
+WHAT="${1:-Something on the server is not working.}"
+M=/var/lib/homelab-mirror
+U=$(getent passwd "$(id -u)" | cut -d: -f6)          # this account's own folder
+STAMP=/var/tmp/claude-fix.last
+if [ $AUTO = 1 ] && [ -f $STAMP ] && [ $(( $(date +%s) - $(stat -c %Y $STAMP) )) -lt 21600 ]; then echo "auto fix ran less than 6 h ago"; exit 0; fi
+if tmux has-session -t claude-fix 2>/dev/null; then echo "A Claude Code fix session is already running: tmux attach -t claude-fix"; exit 0; fi
+if [ -f $U/.claude.json ] && [ -d $U/projects/kicad-projects/Homelab-github ]; then
+  export HOME=$U; DIR=$U/projects/kicad-projects/Homelab-github; HANDOFF=$DIR/docs/LINUX-SERVER-HANDOFF.md
+else
+  export HOME=$M/claude-home; DIR=$M; HANDOFF=$M/LINUX-SERVER-HANDOFF.md
+  WHAT="$WHAT (The USB HDD /home is NOT available - running from the NVMe mirror $M.)"
+fi
+CTX=/var/tmp/claude-fix-context.md
+{
+  echo "# Server problem $(date -Is)"; echo; echo "$WHAT"; echo
+  echo "## Agent service"; systemctl status homelab-agent --no-pager -n 0 2>&1 | head -5
+  echo; echo "## Agent log (last 40)"; journalctl -u homelab-agent -n 40 --no-pager -o short 2>&1 | tail -40
+  echo; echo "## Watchdog log"; tail -20 $U/.local/state/homelab-watchdog.log 2>/dev/null
+  echo; echo "## Disk / filesystem errors this boot"; journalctl -k -b 0 --no-pager 2>/dev/null | grep -iE "ext4.*error|I/O error|remount|ata[0-9].*(reset|error)|usb.*reset" | tail -15
+  echo; echo "## Mounts"; findmnt -o TARGET,SOURCE,OPTIONS /home /hdd /fast /boot 2>&1
+  echo; echo "## Failed units"; systemctl --failed --no-pager 2>&1 | head -15
+  echo; df -h / /fast /hdd 2>/dev/null
+} > $CTX 2>&1
+PROMPT="You are Claude Code on the owner's server homeserver, started because something broke. Read $CTX (errors gathered just now) and the newest entry at the top of $HANDOFF (house rules: no external downloads - the server is on phone 4G; ask before deleting data, rebooting or sudo). Find the cause, fix what is safe, and write what you found and did at the top of the handoff. Problem: $WHAT"
+touch $STAMP
+printf '%s' "$PROMPT" > /var/tmp/claude-fix-prompt
+tmux new-session -d -s claude-fix -c "$DIR" 'claude "$(cat /var/tmp/claude-fix-prompt)"; exec bash'
+echo "Claude Code is looking at it in tmux session claude-fix. Attach: tmux attach -t claude-fix"

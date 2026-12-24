@@ -1,0 +1,13 @@
+[Unit]
+Description=Check the Homelab agent and OpenCode every 30 seconds
+
+[Timer]
+OnBootSec=60
+# 2026-11-29: a fixed schedule. OnUnitActiveSec alone stopped re-arming on 2026-11-27 (timer showed
+# "elapsed, Trigger: n/a") and nothing checked the agent or OpenCode for two days.
+OnCalendar=*:*:00,30
+AccuracySec=5s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

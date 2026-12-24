@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Code chat</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{--bg:#1c1b1a;--panel:#2a2927;--panel2:#33312f;--line:#403f3b;--txt:#ece9e4;--mut:#a39f99;--acc:#c96442;--bad:#d16a5a}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header a,header button,.ic{color:var(--txt);text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
+.grow{flex:1;font-weight:700}
+.lv{color:var(--mut);font-size:12px}
+.bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:9px 16px;border-bottom:1px solid var(--line)}
+.bar label{display:flex;gap:6px;align-items:center;color:var(--mut);font-size:12px}
+.bar select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:5px 8px;font:inherit;max-width:280px}
+#log{flex:1;min-height:0;overflow:auto;padding:16px;max-width:900px;width:100%;margin:0 auto}
+.m{margin:8px 0;padding:10px 14px;border-radius:14px;white-space:pre-wrap;word-wrap:break-word;overflow-wrap:anywhere;max-width:88%}
+.u{background:var(--acc);margin-left:auto;color:#fff}.a{background:var(--panel)}.e{color:var(--bad)}
+.empty{color:var(--mut);text-align:center;padding:40px 10px}
+.composer{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line);background:var(--panel);max-width:900px;width:100%;margin:0 auto}
+textarea{flex:1;background:var(--bg);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:9px 12px;font:inherit;resize:none;height:46px}
+.pri{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}
+button:disabled{opacity:.5;cursor:default}
+</style></head><body>
+<header>
+  <a id="back" href="/ui/app" title="Back to the dashboard">&#8592;</a>
+  <div class="grow">Code chat <span class="lv" id="state"></span></div>
+  <button id="clear">Clear</button>
+</header>
+<div class="bar">
+  <label>Model <select id="model"><option value="">Default (server choice)</option></select></label>
+  <label>Working file <select id="path"><option value="">Whole workspace</option></select></label>
+  <span class="lv" id="note"></span>
+</div>
+<div id="log"><div class="empty" id="empty">Ask OpenCode about your homelab workspace.</div></div>
+<div class="composer">
+  <textarea id="x" placeholder="Ask about code, files or the server..." rows="2"></textarea>
+  <button class="pri" id="send">Send</button>
+  <button id="stop" hidden>Stop</button>
+</div>
+<script>
+// Same token/session pattern as the Claude chat shell: no cookie, no agent token, no other origin.
+const HLS=(()=>{try{return sessionStorage.getItem('hl_s')||''}catch(_){return ''}})();
+if(!HLS)location.replace('/');
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function signedOut(){try{sessionStorage.removeItem('hl_s');sessionStorage.removeItem('hl_a')}catch(_){}location.replace('/')}
+async function api(path,opts){const o=Object.assign({headers:{}},opts||{});o.headers['Authorization']='Bearer '+HLS;
+  if(o.body&&!o.headers['content-type'])o.headers['content-type']='application/json';
+  const r=await fetch('/ui/api/opencode'+path,o);
+  if(r.status===401){signedOut();throw new Error('auth')}return r}
+let busy=false,jobId='';
+const note=t=>{$('#note').textContent=t||''};
+function message(text,cls){const e=el('div','m '+(cls||'a'),text);$('#empty').hidden=true;$('#log').appendChild(e);return e}
+function scroll(){const l=$('#log');l.scrollTop=l.scrollHeight}
+async function loadMeta(){
+  try{const r=await api('/status');if(!r.ok){$('#state').textContent='OpenCode status '+r.status}
+    else{const j=await r.json();$('#state').textContent=j.reachable?'OpenCode ready':('OpenCode unavailable'+(j.error?': '+j.error:''))}}
+  catch(_){$('#state').textContent='OpenCode status unknown'}
+  try{const r=await api('/models');if(r.ok){const j=await r.json(),sel=$('#model');
+      (Array.isArray(j.items)?j.items:[]).slice(0,200).forEach(item=>{
+        if(!item||typeof item!=='object')return;
+        const id=String(item.id||'');if(!id)return;
+        const provider=String(item.provider||''),opt=el('option',null,
+          String(item.name||id)+(item.free?' (free)':''));
+        opt.value=provider?provider+'/'+id:id;sel.appendChild(opt)});
+      if(j.error)note(String(j.error))}}
+  catch(_){}
+  try{const r=await api('/files');if(r.ok){const j=await r.json(),sel=$('#path');
+      (Array.isArray(j.entries)?j.entries:[]).filter(e=>e&&!e.dir&&typeof e.path==='string').slice(0,200).forEach(e=>{
+        const opt=el('option',null,String(e.name||e.path));opt.value=e.path;sel.appendChild(opt)})}}
+  catch(_){}
+}
+async function poll(node,prompt){
+  while(true){
+    await new Promise(resolve=>setTimeout(resolve,1200));
+    let r;try{r=await api('/job/'+encodeURIComponent(jobId))}
+    catch(e){note(e.message||'Job lost');return}
+    if(r.status===404){node.textContent='That job has expired; please send the prompt again.';return}
+    if(r.status===403){node.textContent='This session may not use code chat.';return}
+    if(!r.ok){continue}
+    const j=await r.json(),answer=String(j.text||'');
+    if(answer&&answer!==prompt)node.textContent=answer;
+    let status='';
+    if(j.error)status='Error: '+String(j.error);
+    else if(!j.done)status='Working... '+Math.round((Number(j.ms)||0)/1000)+'s';
+    else if(!answer||answer===prompt)status='No answer returned.';
+    if(Array.isArray(j.files_changed)&&j.files_changed.length&&j.done){
+      const names=j.files_changed.slice(0,8).map(String);
+      status+=(status?' · ':'')+'Changed: '+names.join(', ')+(j.files_changed.length>8?' ...':'');
+    }
+    note(status);scroll();
+    if(j.done)return;
+  }
+}
+async function send(){
+  const box=$('#x'),text=box.value.trim();if(!text||busy)return;
+  box.value='';busy=true;$('#send').disabled=true;$('#stop').hidden=false;
+  message(text,'u');const answer=message('Working...','a');
+  const body={prompt:text},model=$('#model').value,path=$('#path').value;
+  if(model)body.model=model;if(path)body.path=path;
+  try{
+    const r=await api('/job',{method:'POST',body:JSON.stringify(body)});
+    if(!r.ok){let d='';try{d=(await r.json()).detail||''}catch(_){}
+      throw new Error(d||'Could not start the job ('+r.status+')')}
+    const j=await r.json();jobId=String(j.job||'');
+    if(!jobId)throw new Error('The job did not start.');
+    note(String(j.permissions||''));await poll(answer,text);
+  }catch(e){answer.className='m a e';answer.textContent=(e&&e.message)?e.message:'Could not start the job'}
+  finally{busy=false;jobId='';$('#send').disabled=false;$('#stop').hidden=true;box.focus()}
+}
+$('#back').addEventListener('click',e=>{if(busy&&!confirm('Leave this chat while the job runs?'))e.preventDefault()});
+$('#clear').addEventListener('click',()=>{if(busy)return;const empty=$('#empty');empty.hidden=false;$('#log').replaceChildren(empty);note('')});
+$('#send').addEventListener('click',send);
+$('#stop').addEventListener('click',async()=>{if(!jobId)return;
+  try{await api('/job/'+encodeURIComponent(jobId)+'/interrupt',{method:'POST'})}catch(_){}});
+$('#x').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});
+loadMeta();
+</script></body></html>

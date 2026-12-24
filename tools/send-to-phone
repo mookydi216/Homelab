@@ -1,0 +1,32 @@
+#!/usr/bin/env python3
+"""send-to-phone FILE [CAPTION] - put a file from this server into the owner's Local AI chat with a Download button.
+
+For the AI agents on the Homelab server (OpenCode, Claude, scripts). Installed in ~/homelab/bin and ~/.local/bin.
+Only files under the home folder or /fast, up to 2 GB. Talks to the local Homelab agent on 127.0.0.1.
+"""
+import json
+import os
+import sys
+import tomllib
+import urllib.error
+import urllib.request
+
+if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+    print(__doc__.strip())
+    sys.exit(0 if len(sys.argv) > 1 else 2)
+path = os.path.abspath(os.path.expanduser(sys.argv[1]))
+caption = " ".join(sys.argv[2:])
+cfg = os.environ.get("HOMELAB_CONFIG", os.path.expanduser("~/homelab/agent/config.toml"))
+with open(cfg, "rb") as fh:
+    c = tomllib.load(fh)
+port = int(c.get("port", 8791))
+req = urllib.request.Request(f"http://127.0.0.1:{port}/v1/ai/outbox", method="POST",
+                             data=json.dumps({"path": path, "caption": caption}).encode(),
+                             headers={"Authorization": "Bearer " + c["token"], "Content-Type": "application/json"})
+try:
+    with urllib.request.urlopen(req, timeout=120) as r:
+        f = json.load(r)["file"]
+    print(f"Sent to the phone: {f['name']} ({f['size']} bytes). It shows in the chat with a Download button.")
+except urllib.error.HTTPError as e:
+    print("Could not send:", json.loads(e.read() or b"{}").get("detail", e.reason), file=sys.stderr)
+    sys.exit(1)

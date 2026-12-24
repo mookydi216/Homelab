@@ -1,0 +1,18 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+import signal
+PF = Path("/dev/shm/qp-radio"); P = next((x for x in (["mpv", "--no-video", "--really-quiet"], ["ffplay", "-nodisp", "-loglevel", "quiet"], ["mpg123", "-q"]) if shutil.which(x[0])), None)  # noqa: E702
+L = [("Groove Salad, calm", "https://ice1.somafm.com/groovesalad-128-mp3"), ("DEF CON, electronic", "https://ice1.somafm.com/defcon-128-mp3"), ("Lush, soft voices", "https://ice1.somafm.com/lush-128-mp3"), ("Secret Agent, film", "https://ice1.somafm.com/secretagent-128-mp3"), ("Underground 80s", "https://ice1.somafm.com/u80s-128-mp3"), ("Drone Zone, very calm", "https://ice1.somafm.com/dronezone-128-mp3")]
+try: pid, now = PF.read_text().split("\t"); os.killpg(int(pid), 0)  # noqa: E701,E702
+except (OSError, ValueError): pid, now = "", ""  # noqa: E701
+if VERB == "page":
+    if not P: info("No player on this console", "", "Install mpv to use this"); sys.exit(0)  # noqa: E701,E702
+    if now: info(now, "Playing"); do("stop", "Stop")  # noqa: E701,E702
+    head("Stations")
+    for i, (n, _) in enumerate(L): do(f"s:{i}", n)  # noqa: E701
+else:
+    if pid: os.killpg(int(pid), signal.SIGTERM); PF.unlink()  # noqa: E701,E702
+    if ID.startswith("s:"): n, u = L[int(ID[2:])]; p = subprocess.Popen([*P, u], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True); PF.write_text(f"{p.pid}\t{n}")  # noqa: E701,E702
+    again()

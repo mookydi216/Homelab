@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Screens</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{--bg:#1c1b1a;--panel:#2a2927;--panel2:#33312f;--line:#403f3b;--txt:#ece9e4;--mut:#a39f99;--acc:#c96442;--acc2:#e08a68}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header a,.ic{color:var(--txt);text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
+.tab.sel,.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.grow{flex:1}
+#st{color:var(--mut);font-size:13px}
+#view{flex:1;min-height:0;background:#000;position:relative}
+#msg{position:absolute;inset:0;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center;color:#bbb;text-align:center;padding:20px}
+#torbar[hidden]{display:none}
+</style></head><body>
+<header><a id="back" href="/ui/app">&#8592;</a>
+  <button class="ic tab" data-t="pc" hidden>PC screen</button><button class="ic tab" data-t="vm" hidden>Linux machine</button><button class="ic tab" data-t="browser" hidden>Browser</button><button class="ic tab" data-t="tor" hidden>Tor browser</button><button class="ic tab" data-t="gaming" hidden>Gaming PC</button>
+  <span class="grow"></span><span id="st"></span>
+  <button class="ic" id="go" hidden>Start</button><button class="ic" id="halt" hidden>Stop</button>
+  <button class="ic" id="cad" hidden title="Send Ctrl+Alt+Del">Ctrl+Alt+Del</button><button class="ic" id="full">Full screen</button></header>
+<div id="torbar" hidden style="padding:8px 12px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;background:var(--surf,#20232a)">
+  <input id="torurl" placeholder="Send a web or .onion link to the Tor browser…" style="flex:1;min-width:220px;padding:6px;border-radius:6px;border:1px solid #555;background:#111;color:#eee">
+  <button class="ic" id="torsave">Save page</button><button class="ic" id="tormark">Bookmark</button><button class="ic" id="tordl">Download file</button><span id="tormsg" style="font-size:12px;color:var(--mut)"></span>
+</div>
+<div id="view"><div id="msg">Pick a screen above.</div></div>
+<script>
+const HLS=(()=>{try{return sessionStorage.getItem('hl_s')||''}catch(_){return ''}})();
+if(!HLS)location.replace('/');
+const $=s=>document.querySelector(s);
+function signedOut(){try{sessionStorage.removeItem('hl_s');sessionStorage.removeItem('hl_a')}catch(_){}location.replace('/')}
+async function api(path,o){o=Object.assign({headers:{}},o||{});o.headers['Authorization']='Bearer '+HLS;
+  if(o.body&&!o.headers['content-type'])o.headers['content-type']='application/json';
+  const r=await fetch('/ui/api'+path,o);if(r.status===401){signedOut();throw new Error('auth')}return r}
+try{if(sessionStorage.getItem('hl_a'))$('#back').href='/ui/account'}catch(_){}
+let RFB=null,rfb=null,cur=null,info={};
+const msg=(t,btn)=>{const m=$('#msg');m.hidden=!t;m.replaceChildren(document.createTextNode(t||''));if(btn)m.append(btn)};
+async function refresh(){const r=await api('/screen');info=r.ok?await r.json():{};
+  document.querySelectorAll('.tab').forEach(b=>b.hidden=!(b.dataset.t in info));
+  if(!Object.keys(info).length)msg('No screens are available to this account.');
+  if(cur)ctl()}
+function ctl(){const i=info[cur]||{};const canStart=['vm','browser','tor'].includes(cur);$('#go').hidden=!(canStart&&!i.up);$('#halt').hidden=!(canStart&&i.up);$('#cad').hidden=!rfb;$('#torbar').hidden=cur!=='tor'}
+async function show(t){
+  cur=t;document.querySelectorAll('.tab').forEach(b=>b.classList.toggle('sel',b.dataset.t===t));
+  if(rfb){rfb.disconnect();rfb=null}await refresh();ctl();
+  const i=info[t]||{};
+  if(!i.up){msg(t==='gaming'?(i.online?'The gaming PC is on, but its screen server is not running. Use Moonlight for game streaming, or install the PC screen server for desktop control. '+(i.setup||''):'The gaming PC is asleep/off. Wake it from the Gaming PC page, use Moonlight for game streaming, or install the PC screen server for desktop control. '+(i.setup||'')):t==='pc'?'The PC screen server is not running. '+(i.setup||''):t==='vm'?(i.installed?'The Linux machine is off.':'QEMU is not installed on the server.'):t==='tor'?(i.setup||'The Tor container is off.'):(i.supported===false?'The remote browser runs on a Linux server. On Windows use the Linux machine.':i.installed?'The browser is off.':'Install Xvfb, x11vnc and chromium on the server.'));return}
+  msg('Connecting...');
+  const r=await api('/screen/'+t+'/ticket',{method:'POST'});
+  if(!r.ok){let d='';try{d=(await r.json()).detail}catch(_){}msg(d||'Could not connect.');return}
+  const j=await r.json();
+  if(!RFB)RFB=(await import('/ui/lib/nv-rfb.js')).default;
+  $('#view').querySelectorAll('canvas,div:not(#msg)').forEach(e=>e.remove());
+  const host=document.createElement('div');host.style.cssText='position:absolute;inset:0';$('#view').append(host);
+  rfb=new RFB(host,(location.protocol==='https:'?'wss://':'ws://')+location.host+'/ui/ws/screen?t='+encodeURIComponent(j.ticket),{credentials:{password:j.password||''}});
+  rfb.scaleViewport=true;rfb.resizeSession=t==='vm';rfb.focusOnClick=true;
+  rfb.addEventListener('connect',()=>{msg('');$('#st').textContent='Connected';ctl()});
+  rfb.addEventListener('disconnect',e=>{$('#st').textContent='';rfb=null;ctl();msg(e.detail.clean?'Disconnected.':'Connection lost.')});
+  rfb.addEventListener('credentialsrequired',()=>{const p=prompt('Screen password');if(p!==null)rfb.sendCredentials({password:p})})}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.t));
+$('#go').onclick=async()=>{$('#st').textContent='Starting...';const r=await api('/screen/'+cur+'/start',{method:'POST'});
+  if(!r.ok){let d='';try{d=(await r.json()).detail}catch(_){}msg(d||'Could not start.');return}
+  for(let n=0;n<20;n++){await new Promise(z=>setTimeout(z,1000));await refresh();if((info[cur]||{}).up)break}
+  $('#st').textContent='';show(cur)};
+$('#halt').onclick=async()=>{if(!confirm('Stop it? Unsaved work inside is lost.'))return;if(rfb){rfb.disconnect();rfb=null}await api('/screen/'+cur+'/stop',{method:'POST'});await refresh();show(cur)};
+$('#cad').onclick=()=>rfb&&rfb.sendCtrlAltDel();
+const torLink=async(kind)=>{const url=$('#torurl').value.trim();if(!url)return;
+  $('#tormsg').textContent='Saving on the server…';
+  const r=await api('/screen/tor/'+kind,{method:'POST',body:JSON.stringify({url})});
+  let d={};try{d=await r.json()}catch(_){}
+  $('#tormsg').textContent=r.ok?({page:'Page saved.',bookmark:'Bookmark saved.',download:'Download started.'})[kind]:(d.detail||'Could not save that link.');
+  if(r.ok)$('#torurl').value=''};
+$('#torsave').onclick=()=>torLink('page');$('#tormark').onclick=()=>torLink('bookmark');$('#tordl').onclick=()=>torLink('download');
+$('#full').onclick=()=>{const v=$('#view');(document.fullscreenElement?document.exitFullscreen():v.requestFullscreen()).catch(()=>{})};
+refresh().then(()=>{const first=['pc','vm','browser','tor','gaming'].find(k=>k in info);if(first)show(first)});
+</script></body></html>

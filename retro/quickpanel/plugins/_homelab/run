@@ -1,0 +1,115 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+import shlex, urllib.parse  # noqa: E401
+SERVER = Path(os.environ.get("QP_SERVER", "/dev/shm/quickpanel.server"))   # written by `qp page find`
+found = SERVER.read_text().strip().split("\t") if SERVER.exists() else []
+if VERB == "page" and not SUB and len(found) == 2: head("On this Wi-Fi"); info(found[1], "Homelab found")  # noqa: E701,E702
+if RETRO is None:  # noqa: F405
+    if VERB == "page": info("Homelab Retro is not installed", "", "The app for games, saves and backups with your Homelab")  # noqa: E702
+    if VERB == "page" and (ROOT / "homelab-retro").is_dir(): do("getapp", "Install Homelab Retro", "", "Takes a few minutes and needs the internet")  # noqa: E701,E702
+    else: behind(f"sudo -n bash {shlex.quote(str(ROOT / 'install-app.sh'))}", "Homelab Retro is installed"); say("Installing. The bell tells you when it is ready.")  # noqa: E701,E702,F405
+    sys.exit(0)
+C = client(); st = C.State()  # noqa: E702
+if VERB == "page" and not SUB: do("app", "Open Homelab Retro", "", "The whole app: games, saves, device")  # noqa: E701
+PY = f"python3 {shlex.quote(str(RETRO / 'retro-sync-client.py'))}"
+
+
+def base():
+    try:
+        return C.first_working_server(st)
+    except Exception:  # noqa: BLE001
+        return ""
+
+
+def get(b, path): return C.call(st, b, "GET", path)
+
+
+PICS = Path.home() / ".cache" / "homelab-pc"
+
+
+def pc_line(r, work):
+    """One game for the PC page of Homelab Home (Pc.cpp reads these)."""
+    j = r.get("job") or {}
+    mine = work.get("id") == r["id"]
+    step = work["step"] if mine else j.get("step") if j.get("state") == "working" else ""
+    why = "" if step or r["here"] else j.get("why") or ""
+    row("PC", r["id"], r["title"], r["appid"], "here" if r["here"] else "can" if r["port"] else "stream", r["source"], r["files"],
+        int(bool(r["staged"])), r["size"], r["played"], r["here"], step or "", work.get("percent", -1) if mine else -1, why)
+
+
+if VERB == "page" and (SUB == "pc" or SUB.startswith("pc:")):
+    try:
+        b = base(); rows = C.pc_library(st, b, SUB[3:]); work = C.pc_work()  # noqa: E702
+    except Exception as e:  # noqa: BLE001
+        row("PCNO", "The Homelab does not answer" if not isinstance(e, C.AgentError) else "The Homelab needs an update for this page")
+        sys.exit(0)
+    row("PCOK", C.free_bytes(C.ports_dir()), C._port_here(C.MOONLIGHT["items"]), work.get("id", ""), work.get("step", ""))
+    for x in rows: pc_line(x, work)  # noqa: E701
+elif SUB == "pc" and ID == "pictures":   # "cover:70,cover:400": what is not on the card yet
+    b = base()
+    for w in VALUE.split(",")[:16]:
+        kind, a = w.split(":"); f = PICS / f"{kind}-{int(a)}.jpg"  # noqa: E702
+        try:
+            if not f.exists() and not C.pc_picture(st, b, int(a), kind, f): raise OSError  # noqa: E701
+        except (OSError, C.AgentError):
+            PICS.mkdir(parents=True, exist_ok=True); f.with_suffix(".none").touch()  # noqa: E702
+elif SUB == "pc" and ID == "take":
+    behind(f"{PY} pc take {shlex.quote(VALUE)}", "PC game" if VALUE != "moonlight" else "Moonlight")
+elif SUB == "pc" and ID in ("play", "install"):
+    try:
+        C.call(st, base(), "POST", "/v1/retro/pc-library/" + ID, json.dumps({"appid": VALUE}).encode()); row("PCOK")  # noqa: E702
+    except Exception as e:  # noqa: BLE001
+        row("PCNO", str(e)[:200] or "The Homelab does not answer")
+elif VERB == "page" and not SUB and not st.data.get("token"):
+    text("pair", "Connect to it" if found else "Connect to a Homelab", "", "Type the 8-digit code. The Homelab phone app shows it under Server, People and devices")
+elif ID == "pair":
+    code, out = run(sys.executable, RETRO / "retro-sync-client.py", "pair-code", "--code", VALUE, "--lan", found[0] if found else "auto", timeout=40)
+    why = (out.strip().splitlines() or [""])[-1][:150]
+    if not code and C.State().data.get("token"): say("Connected. The Homelab page stays here now.")  # noqa: E701
+    else: say("The server did not answer" if "rror" in why.split(":")[0] else why or "It did not connect. Try a new code")  # noqa: E701
+    again()
+elif VERB == "page" and not SUB:
+    b = base()
+    head("Server"); info("Server", "Online" if b else "Not reachable", ("At home" if C._is_private_server(b) else "Through the internet") if b else "")  # noqa: E702
+    do("sync", "Sync saves now", ago(st.data.get("last_sync")))
+    if hasattr(C, "set_phone_control"): switch("control", "Control from the phone", st.data.get("phone_control"), "A terminal on this console, also away from home. Uses a little battery")  # noqa: E701
+    if st.data.get("conflicts"): info("Saves that need a choice", len(st.data["conflicts"]), "Open Homelab Retro to pick one")  # noqa: E701
+    if b:
+        q = get(b, "/v1/retro/queue")["items"]; head("Downloads")  # noqa: E702
+        for i in q[:6]: info(Path(i["rom"]).stem, i["system"], "Waiting")  # noqa: E701
+        if q: do("queue", "Download them now", len(q))  # noqa: E701
+        page("systems", "Get games from the server"); page("find", "Search a game")  # noqa: E702
+        head("Send"); do("shots", "Send screenshots to phone")  # noqa: E702
+        r = get(b, "/v1/retro/played?limit=6")["items"]
+        if r:
+            head("Played last")
+            for x in r: info(Path(x["game"]).stem, ago(x.get("last")))  # noqa: E701
+elif VERB == "page" and SUB == "systems":
+    title("Systems")
+    for s in get(base(), "/v1/retro/systems")["systems"]:
+        if s.get("count") and s.get("kind") != "apps": page("sys:" + s["id"], s["name"], s["count"])  # noqa: E701
+elif VERB == "page" and (SUB.startswith("sys:") or SUB.startswith("find")):
+    w = conf("search") if SUB == "find" else ""
+    title("Search" if SUB == "find" else SUB[4:]); text("find", "Search" if not w else f"Search: {w}")  # noqa: E702
+    if w or SUB != "find":
+        g = get(base(), "/v1/retro/games?limit=70&system=%s&q=%s" % (urllib.parse.quote(SUB[4:] if SUB != "find" else ""), urllib.parse.quote(w)))
+        for x in g["items"]:
+            here = (C.rom_root(st) / x["system"] / x["rom"]).exists()
+            row("I" if here else "A", *([] if here else [f"get:{x['system']}/{x['rom']}"[:95]]), x["title"], "Here" if here else f"{x['size'] / 1e6:.0f} MB" if x["size"] > 1e6 else f"{x['size'] // 1000} KB")
+        if g["total"] > len(g["items"]): info(f"{g['total'] - len(g['items'])} more", "", "Search to find them")  # noqa: E701
+elif ID == "app": say("Close the game first") if playing()["running"] else in_game("app")  # noqa: E701
+elif ID == "sync": behind(PY + " sync", "Saves synced"); say("Syncing. You will find the result under the bell.")  # noqa: E701,E702
+elif ID == "control":
+    ok, why = C.set_phone_control(st, VALUE == "1"); say(why[0].upper() + why[1:]); again()  # noqa: E702
+elif ID == "queue": behind(PY + " sync", "Downloads finished"); say("Downloading. You can go on playing.")  # noqa: E701,E702
+elif ID == "shots":
+    C._send_screenshots(st, base()); st.save(); say("Sent. They are on your phone, under Handhelds.")  # noqa: E702
+elif ID == "find": conf_set("search", VALUE.strip()); row("P", "homelab/find") if SUB != "find" else again()  # noqa: E701,E702
+elif ID.startswith("get:"):
+    sy, rom = ID[4:].split("/", 1); full = next((x["rom"] for x in get(base(), "/v1/retro/games?limit=70&system=%s&q=%s" % (urllib.parse.quote(sy), urllib.parse.quote(Path(rom).stem[:40])))["items"] if x["rom"].startswith(rom)), "")  # noqa: E702
+    if not full: say("That game was not found any more")  # noqa: E701
+    else:
+        C.call(st, base(), "POST", "/v1/retro/queue/add", json.dumps({"device": st.data["device_id"], "system": sy, "rom": full}).encode())
+        behind(PY + " sync", f"{Path(full).stem} is ready"); say("Downloading. The bell tells you when it is ready.")  # noqa: E702

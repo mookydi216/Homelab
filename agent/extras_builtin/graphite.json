@@ -1,0 +1,41 @@
+{
+  "format": "homelab-extra/1",
+  "id": "graphite",
+  "type": "theme",
+  "name": "Graphite",
+  "author": "Homelab",
+  "version": "1.0",
+  "about": "Pencil greys with one amber accent, small corners, a faint grid",
+  "theme": {
+    "round": false,
+    "radius": 6,
+    "backdrop": "grid",
+    "glass": false,
+    "light": {
+      "bg": "#F2F2F0",
+      "surf": "#FFFFFF",
+      "surf2": "#E8E8E5",
+      "line": "#D3D3CF",
+      "text": "#1B1B1A",
+      "mute": "#5C5C58",
+      "acc": "#9A5B00",
+      "acc2": "#3F5566",
+      "good": "#2F7A3C",
+      "warn": "#8F5E00",
+      "bad": "#B0303A"
+    },
+    "dark": {
+      "bg": "#121212",
+      "surf": "#1C1C1C",
+      "surf2": "#262626",
+      "line": "#333333",
+      "text": "#ECECEA",
+      "mute": "#A6A6A1",
+      "acc": "#F0A53A",
+      "acc2": "#93AFC4",
+      "good": "#8CCF95",
+      "warn": "#E9B460",
+      "bad": "#F08A8A"
+    }
+  }
+}

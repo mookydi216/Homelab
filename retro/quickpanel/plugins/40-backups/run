@@ -1,0 +1,25 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+import shlex, urllib.parse  # noqa: E401
+C = client(); st = C.State(); PY = f"python3 {shlex.quote(str(RETRO / 'retro-sync-client.py'))}"  # noqa: E702
+if VERB == "page" and not SUB:
+    do("save", "Back up saves now", ago(st.data.get("last_sync"))); do("set", "Back up settings now", ago(st.data.get("last_backup")), "RetroArch and menu settings")  # noqa: E702
+    p = playing(); b = C.first_working_server(st); q = Path(p.get("rom", "")).stem if p.get("running") else ""  # noqa: E702
+    head(f"Older saves of {q}" if q else "Older saves")
+    for x in C.call(st, b, "GET", "/v1/retro/saves/list?q=" + urllib.parse.quote(q))["slots"][:40]:
+        page("v:" + x["slot"][:80], Path(x["slot"]).name, f"{len(x.get('versions') or [])} kept")
+elif VERB == "page":
+    s = next((x["slot"] for x in C.call(st, C.first_working_server(st), "GET", "/v1/retro/saves/list")["slots"] if x["slot"].startswith(SUB[2:])), ""); title(Path(s).name)  # noqa: E702
+    V = C.call(st, C.first_working_server(st), "GET", "/v1/retro/saves/versions?slot=" + urllib.parse.quote(s))["versions"]
+    for v in V:
+        n = v.get("version") if isinstance(v, dict) else v; do(f"r:{n}", f"Version {n}", ago(v.get("ts") or v.get("updated_ts")) if isinstance(v, dict) and (v.get("ts") or v.get("updated_ts")) else "", "Bring this one back")  # noqa: E702
+    if not V: info("No older versions are kept")  # noqa: E701
+elif ID == "save": behind(PY + " sync --saves-only", "Saves backed up"); say("Backing up")  # noqa: E701,E702
+elif ID == "set": behind(PY + " backup", "Settings backed up"); say("Backing up")  # noqa: E701,E702
+elif ID.startswith("r:"):
+    if playing().get("running"): say("Close the game first, or it writes its own save over it")  # noqa: E701
+    else:
+        b = C.first_working_server(st); s = next((x["slot"] for x in C.call(st, b, "GET", "/v1/retro/saves/list")["slots"] if x["slot"].startswith(SUB[2:])), "")  # noqa: E702
+        C.call(st, b, "POST", "/v1/retro/saves/restore", json.dumps({"slot": s, "version": int(ID[2:])}).encode()); behind(PY + " sync --saves-only", "The older save is back"); say("Bringing it back. The present one is kept as well.")  # noqa: E702

@@ -1,0 +1,63 @@
+{
+ "format": "homelab-extra/1",
+ "id": "server-pulse",
+ "type": "addon",
+ "name": "Server pulse",
+ "author": "Homelab",
+ "version": "1.0",
+ "about": "Example add-on: uptime, load and the programs using the most memory, from its own small program.",
+ "addon": {
+  "panels": [
+   {
+    "id": "pulse",
+    "title": "Server pulse",
+    "sub": "Uptime, load, top programs",
+    "place": "server",
+    "blocks": [
+     {
+      "type": "text",
+      "text": "Made by an add-on: its own little program reads this on the server."
+     },
+     {
+      "type": "kv",
+      "src": "/v1/addon/server-pulse/status",
+      "rows": [
+       [
+        "Up for",
+        "{uptime}"
+       ],
+       [
+        "Load (1/5/15 min)",
+        "{load}"
+       ],
+       [
+        "Memory free",
+        "{free}"
+       ],
+       [
+        "Read at",
+        "{time}"
+       ]
+      ]
+     },
+     {
+      "type": "list",
+      "src": "/v1/addon/server-pulse/top",
+      "path": "items",
+      "title": "{name}",
+      "sub": "{mem} \u00b7 pid {pid}"
+     }
+    ]
+   }
+  ],
+  "service": {
+   "run": [
+    "python3",
+    "pulse.py"
+   ],
+   "files": {
+    "pulse.py": "\"\"\"Server pulse - an example Homelab add-on program. Plain Python, no extra packages.\nIt listens on 127.0.0.1:$PORT (the agent forwards /v1/addon/server-pulse/... here) and answers JSON.\"\"\"\nimport json, os, time\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\n\ndef uptime():\n    s = float(open(\"/proc/uptime\").read().split()[0]); d, s = divmod(int(s), 86400); h, s = divmod(s, 3600)\n    return f\"{d} d {h} h {s // 60} min\"\n\ndef top(n=8):\n    rows = []\n    for pid in filter(str.isdigit, os.listdir(\"/proc\")):\n        try:\n            st = open(f\"/proc/{pid}/stat\").read(); name = st[st.index(\"(\") + 1:st.rindex(\")\")]\n            rss = int(open(f\"/proc/{pid}/statm\").read().split()[1]) * os.sysconf(\"SC_PAGE_SIZE\")\n            rows.append({\"name\": name, \"pid\": pid, \"mem\": f\"{rss / 1048576:.0f} MB\", \"_rss\": rss})\n        except (OSError, ValueError):\n            pass\n    rows.sort(key=lambda r: -r[\"_rss\"])\n    return [{k: v for k, v in r.items() if k != \"_rss\"} for r in rows[:n]]\n\nclass H(BaseHTTPRequestHandler):\n    def _send(self, obj, code=200):\n        b = json.dumps(obj).encode(); self.send_response(code)\n        self.send_header(\"Content-Type\", \"application/json\"); self.send_header(\"Content-Length\", str(len(b)))\n        self.end_headers(); self.wfile.write(b)\n    def do_GET(self):\n        if self.path.startswith(\"/status\"):\n            l1, l5, l15 = os.getloadavg()\n            mem = dict(l.split(\":\", 1) for l in open(\"/proc/meminfo\"))\n            free = int(mem[\"MemAvailable\"].split()[0]) // 1024\n            return self._send({\"uptime\": uptime(), \"load\": f\"{l1:.2f} / {l5:.2f} / {l15:.2f}\", \"free\": f\"{free} MB\",\n                               \"time\": time.strftime(\"%H:%M:%S\")})\n        if self.path.startswith(\"/top\"):\n            return self._send({\"items\": top()})\n        return self._send({\"ok\": True})\n    def log_message(self, *a):\n        pass\n\nHTTPServer((os.environ.get(\"HOST\", \"127.0.0.1\"), int(os.environ[\"PORT\"])), H).serve_forever()\n"
+   }
+  }
+ }
+}

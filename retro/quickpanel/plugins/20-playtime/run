@@ -1,0 +1,12 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+if VERB == "page":
+    st = client().State(); t = st.data.get("playtime", {}); p = playing()  # noqa: E702
+    if p.get("running"):
+        k = f"{p.get('system')}/{p.get('rom')}"; info("This game", hm(t.get(k, 0)), p.get("name", ""))  # noqa: E702
+    info("All games together", hm(sum(t.values()))); O = ["Off", "30 min", "1 h", "2 h"]  # noqa: E702
+    steps("remind", "Remind me to stop", int(conf("remind", "0") or 0), O, "Counts from when a game starts"); head("Most played")  # noqa: E702
+    for g, m in sorted(t.items(), key=lambda x: -x[1])[:15]: info(Path(g).stem, hm(m), g.split("/")[0])  # noqa: E701
+else: conf_set("remind", VALUE); row("Z", "conf")  # noqa: E701,E702

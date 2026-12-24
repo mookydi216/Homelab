@@ -1,0 +1,9 @@
+Prowlarr + Radarr (+ Sonarr / Lidarr, profile "extra", off by default) - needs qBittorrent set up first (QBIT_* in
+~/services/integrations.env).
+
+  mkdir -p ~/services/arr ~/TV && cp docker-compose.yml arr-setup.py ~/services/arr/ && cd ~/services/arr
+  (fill .env from env.template)   docker compose --profile extra up -d      # first start makes config.xml + API keys
+  python3 arr-setup.py            # login <you>/ARR_PASSWORD, qBittorrent client, root folders, Prowlarr app sync,
+                                  # Internet Archive indexer, keys -> integrations.env
+  docker compose stop sonarr lidarr          # keep only Prowlarr + Radarr running (RAM)
+  ~/.venvs/homelab-agent/bin/python ~/homelab/agent/agent.py integrations-import ~/services/integrations.env

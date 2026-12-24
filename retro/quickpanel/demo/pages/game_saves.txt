@@ -1,0 +1,6 @@
+TITLE	Save states
+A	new	Save in a new place
+C	do	A button	0	Loads,Saves over it
+V	go:0	20 min ago		Slot 0	/dev/shm/quickpanel.pics/demo0
+V	go:1	2 days ago		Slot 1	/dev/shm/quickpanel.pics/demo1
+V	go:2	3 days ago		Slot 2	/dev/shm/quickpanel.pics/demo2

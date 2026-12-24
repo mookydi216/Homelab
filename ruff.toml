@@ -1,0 +1,16 @@
+# Python lint for the agent, the pen and the tools (CI runs `ruff check .`). Real mistakes only:
+# pyflakes (unused / undefined names), the core pycodestyle errors and bugbear's likely bugs.
+target-version = "py311"
+line-length = 130
+
+[lint]
+select = ["E4", "E7", "E9", "F", "B"]
+ignore = [
+    "B008",  # FastAPI's Depends(...) in argument defaults is how FastAPI works
+    "E701", "E702",  # `if x: y` / `a; b` on one line is used on purpose in short CLI code
+]
+
+[lint.per-file-ignores]
+# The tests are plain scripts: they set up temp state before importing the agent, and use
+# `assert False` for "this line must not be reached".
+"**/test_*.py" = ["E402", "B011"]

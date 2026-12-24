@@ -1,0 +1,15 @@
+[Unit]
+Description=Homelab quick panel (Start + X)
+After=local-fs.target
+StartLimitIntervalSec=300
+StartLimitBurst=6
+[Service]
+ExecStartPre=-/usr/bin/env QP_OFFLINE=1 /bin/sh /home/ark/quickpanel/update.sh
+ExecStartPre=-/bin/sh /home/ark/quickpanel/lock.sh on
+ExecStartPre=-/bin/sh /home/ark/quickpanel/hotkeys.sh fit
+ExecStart=/home/ark/quickpanel/qp daemon
+Restart=on-failure
+RestartSec=4
+Nice=-5
+[Install]
+WantedBy=multi-user.target

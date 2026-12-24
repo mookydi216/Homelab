@@ -1,0 +1,13 @@
+[Unit]
+Description=Claude Code in the background (%i) - survives app close, SSH loss and agent restarts
+After=network-online.target
+
+[Service]
+Type=forking
+WorkingDirectory=%h
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/tmux -L claude-%i new-session -d -s %i -x 200 -y 50 %h/.local/bin/claude-bg-run %i
+# the home folder's "trust this folder?" question is asked on every start: answer it
+ExecStartPost=/bin/sh -c 'for i in $(seq 1 30); do sleep 2; if /usr/bin/tmux -L claude-%i capture-pane -p -t %i 2>/dev/null | grep -q "trust this folder"; then /usr/bin/tmux -L claude-%i send-keys -t %i Down; sleep 1; /usr/bin/tmux -L claude-%i send-keys -t %i Enter; exit 0; fi; done; exit 0'
+ExecStop=/usr/bin/tmux -L claude-%i kill-server
+KillMode=control-group

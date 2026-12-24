@@ -1,0 +1,29 @@
+#!/bin/sh
+# 2026-12-08 (owner: "better redundancy, auto fix on error"): everything the server needs to keep running if the USB HDD
+# (/home) fails is copied hourly to the NVMe root disk: the Homelab agent (code, config, venv), its scripts, and Claude
+# Code's settings and login so it can still be started to fix things. One way only (HDD -> NVMe); nothing runs from the
+# copy unless /home is missing (see /usr/local/bin/homelab-agent-launch).
+M=/var/lib/homelab-mirror
+# the account comes from the service file (Environment=HOMELAB_USER=...); without it, the one that owns the agent
+U="${HOMELAB_USER:-$(stat -c %U /home/*/homelab/agent/agent.py 2>/dev/null | head -1)}"
+[ -n "$U" ] || { echo "no Homelab agent under /home - mirror left as it is"; exit 0; }
+H=$(getent passwd "$U" | cut -d: -f6)
+[ -d "$H/homelab/agent" ] || { echo "/home not available - mirror left as it is"; exit 0; }
+mkdir -p "$M"; chown "$U:$U" "$M"; chmod 700 "$M"
+# 2026-12-08: only what the agent needs to RUN. The agent folder also holds media (audiobooks-joined 12 GB, vm 1.5 GB) and
+# old backups; copying those filled the NVMe root once. Never let this push the root disk under 6 GB free.
+free_gb() { df -BG --output=avail / | tail -1 | tr -dc 0-9; }
+[ "$(free_gb)" -lt 8 ] && { echo "root disk has under 8 GB free - mirror skipped"; exit 0; }
+R="ionice -c3 nice -n 19 rsync -a --delete --max-size=200M"
+$R --exclude=__pycache__/ --exclude='*.log' --exclude=audiobooks-joined/ --exclude=vm/ --exclude='*.before-*' \
+   --exclude='*.hdd-old' --exclude='*.bak' --exclude=cache/ --exclude=tmp/ "$H/homelab/agent/" "$M/agent/"
+[ "$(free_gb)" -lt 6 ] && { echo "root disk under 6 GB free - stopping"; rm -rf "$M/agent"; exit 1; }
+$R "$H/homelab/bin/" "$M/bin/"
+$R "$H/homelab/tools/" "$M/tools/"
+$R "$H/.venvs/homelab-agent/" "$M/venv/"
+mkdir -p "$M/claude-home"
+$R --max-size=50M --exclude=shell-snapshots/ --exclude=file-history/ "$H/.claude/" "$M/claude-home/.claude/"
+[ -f "$H/.claude.json" ] && rsync -a "$H/.claude.json" "$M/claude-home/.claude.json"
+[ -f "$H/projects/kicad-projects/Homelab-github/docs/LINUX-SERVER-HANDOFF.md" ] && rsync -a "$H/projects/kicad-projects/Homelab-github/docs/LINUX-SERVER-HANDOFF.md" "$M/"
+chown -R "$U:$U" "$M"
+date -Is > "$M/.last-mirror"

@@ -1,0 +1,18 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+D = Path("/opt/system")
+if VERB == "page" and not SUB.startswith("d:"):
+    title("Console settings")
+    for f in sorted(D.iterdir()) if D.is_dir() else []:
+        if f.is_dir() and any(f.glob("*.sh")): page("d:" + f.name, f.name)  # noqa: E701
+        elif f.suffix == ".sh": do("r:" + f.name, f.stem)  # noqa: E701
+elif VERB == "page":
+    title(SUB[2:])
+    for f in sorted((D / Path(SUB[2:]).name).glob("*.sh")): do("r:" + f.parent.name + "/" + f.name, f.stem)  # noqa: E701
+else:
+    f = (D / ID[2:]).resolve()
+    if D not in f.parents or not f.is_file(): say("That is not there any more")  # noqa: E701
+    elif run(QP, "launch", f)[0] == 0: in_game("nothing")  # noqa: E701
+    else: in_game("opt:" + str(f.relative_to(D)))  # the menu does not take orders here: the panel runs it itself  # noqa: E701

@@ -1,0 +1,6 @@
+H	Look
+C	theme	Theme	0	Steam,Orbit,Copper,Aurora,Forest,Sunset,Arcade,Calm blue
+C	accent	Highlight colour	0	From the theme,Blue,Orange,Green,Red,Purple,Pink
+T	text	Size	0	NORMAL,LARGE,LARGER
+H	Pages
+C	show_home	Homelab	0	Automatic,Show,Hide	No Homelab was found

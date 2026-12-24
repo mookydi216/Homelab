@@ -1,0 +1,13 @@
+# Runs with --network host so SocksPolicy sees the real client address.
+SocksPort 0.0.0.0:9050 IsolateClientAddr IsolateSOCKSAuth
+# Only the server itself, the home network and Tailscale may use it - never an open proxy.
+SocksPolicy accept 127.0.0.1
+SocksPolicy accept 192.168.1.0/24
+SocksPolicy accept 192.168.0.0/16
+SocksPolicy accept 100.64.0.0/10
+SocksPolicy accept 172.16.0.0/12
+SocksPolicy reject *
+DataDirectory /var/lib/tor
+ClientOnly 1
+AvoidDiskWrites 1
+Log notice stdout

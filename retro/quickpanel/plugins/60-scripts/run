@@ -1,0 +1,24 @@
+#!/usr/bin/python3
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "_lib"))
+from qpl import *  # noqa: F403
+import shlex
+D = next((Path(r) / "quickpanel-scripts" for r in ("/roms", "/roms2") if Path(r).is_dir()), Path("/home/ark/quickpanel-scripts"))
+S = sorted(f for f in D.iterdir() if f.suffix in (".sh", ".py") and not f.name.startswith(".")) if D.is_dir() else []
+if VERB == "page":
+    head("Yours")
+    for f in S: do("r:" + f.name, f.stem)  # noqa: E701
+    if not S: info("None yet", "", f"Put a .sh or .py file in {D}, it shows up here by itself")  # noqa: E701
+    head("Ready made"); do("junk", "Clean up ._ files", "", "Leftovers a Mac puts on the SD card"); do("space", "What uses the most space"); do("empty", "Remove half downloads")  # noqa: E702
+elif ID.startswith("r:"):
+    f = D / Path(ID[2:]).name
+    if f in S: behind(("sh " if f.suffix == ".sh" else "python3 ") + shlex.quote(str(f)), f"{f.stem} finished"); say("Started. The bell tells you when it is done.")  # noqa: E701,E702
+elif ID in ("junk", "empty"):
+    n = 0
+    for r in ("/roms", "/roms2"):
+        for f in Path(r).rglob("._*" if ID == "junk" else "*.part") if Path(r).is_dir() else []:
+            try:
+                if f.is_file() and (ID == "junk" and f.stat().st_size < 70000 or ID == "empty" and time.time() - f.stat().st_mtime > 86400): f.unlink(); n += 1  # noqa: E701,E702
+            except OSError: pass  # noqa: E701
+    say(f"{n} files removed")
+elif ID == "space": behind("du -s /roms/* /roms2/* 2>/dev/null | sort -rn | head -5 | awk '{n=split($2,a,\"/\"); printf \"%s %.1f GB  \", a[n], $1/1048576}'", "Most space")  # noqa: E701

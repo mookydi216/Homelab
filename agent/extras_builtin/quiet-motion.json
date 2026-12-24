@@ -1,0 +1,20 @@
+{
+  "format": "homelab-extra/1",
+  "id": "quiet-motion",
+  "type": "looks",
+  "name": "Quiet",
+  "author": "Homelab",
+  "version": "1.0",
+  "about": "Turns off moving effects: no sheen, no running light, still sky - kind to the battery",
+  "looks": {
+    "icons": "line",
+    "switches": {
+      "holo": false,
+      "livingEdge": false,
+      "touchStars": false,
+      "weatherSky": false,
+      "cinematic": false,
+      "liquidDock": false
+    }
+  }
+}

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Setup</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{--bg:#1c1b1a;--panel:#2a2927;--panel2:#33312f;--line:#403f3b;--txt:#ece9e4;--mut:#a39f99;--acc:#c96442;--acc2:#e08a68;--bad:#d16a5a;--good:#7fae6e}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);position:sticky;top:0;z-index:5}
+header a{color:var(--txt);text-decoration:none}
+main{flex:1;min-height:0;overflow:auto;padding:14px 16px 60px;max-width:760px;width:100%;margin:0 auto}
+.progress{height:6px;background:var(--panel2);border-radius:3px;overflow:hidden;margin-bottom:16px}
+.progress i{display:block;height:100%;background:var(--good)}
+.card2{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:10px;display:flex;gap:12px}
+.card2.opt{opacity:.75}
+.dot{width:22px;height:22px;border-radius:50%;flex:none;display:flex;align-items:center;justify-content:center;font-size:14px;margin-top:1px}
+.dot.ok{background:var(--good);color:#102} .dot.no{background:var(--bad);color:#fff}
+.body{flex:1;min-width:0}
+.body .h{font-weight:600}
+.body .sub{color:var(--mut);font-size:13px;margin-top:3px}
+.body .fix{color:var(--acc2);font-size:13px;margin-top:6px}
+.tag{color:var(--mut);font-size:11px;border:1px solid var(--line);border-radius:999px;padding:1px 8px;margin-left:6px}
+</style>
+</head><body>
+<header><a href="/ui/app">&#8592;</a><b style="margin-left:4px">Setup</b></header>
+<main><div id="out"></div></main>
+<script>
+const HLS=(()=>{try{return sessionStorage.getItem('hl_s')||''}catch(_){return ''}})();
+if(!HLS)location.replace('/');
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+function signedOut(){try{sessionStorage.removeItem('hl_s')}catch(_){}location.replace('/')}
+async function api(path){const r=await fetch('/ui/api'+path,{headers:{Authorization:'Bearer '+HLS}});
+  if(r.status===401){signedOut();throw new Error('auth')}return r}
+
+(async()=>{
+  const out=$('#out');out.replaceChildren(el('div',null,'Checking...'));
+  const r=await api('/setup/checklist');if(!r.ok){out.replaceChildren(el('div',null,'Could not load (manager only).'));return}
+  const j=await r.json();out.replaceChildren();
+  const bar=el('div','progress'),i=el('i');i.style.width=Math.round(100*j.done/j.total)+'%';bar.append(i);
+  out.append(el('div',null,j.done+' of '+j.total+' set up'),bar);
+  for(const it of j.items){
+    const c=el('div','card2'+(it.optional?' opt':''));
+    const dot=el('div','dot '+(it.ok?'ok':'no'),it.ok?'✓':'!');
+    const body=el('div','body');
+    const h=el('div','h',it.label);if(it.optional)h.append(el('span','tag','optional'));
+    body.append(h,el('div','sub',it.detail));
+    if(!it.ok&&it.fix)body.append(el('div','fix',it.fix));
+    c.append(dot,body);out.append(c)}
+})();
+</script>
+</body></html>

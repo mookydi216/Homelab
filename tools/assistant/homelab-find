@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""homelab-find WORDS... - find a file the owner asked for and send it to his phone.
+
+"homelab-find invoice from the dentist", "homelab-find photo of the cat on the sofa". One clear match is sent
+straight to the phone (Local AI > Files from the AI, with a Download button); otherwise the best matches are
+printed with their paths - pick one and run `send-to-phone PATH`. Searches files, Paperless documents, books
+and photos through the local Homelab agent (Find anything).
+"""
+import json
+import os
+import sys
+import tomllib
+import urllib.error
+import urllib.request
+
+if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
+    print(__doc__.strip())
+    sys.exit(0 if len(sys.argv) > 1 else 2)
+cfg = os.environ.get("HOMELAB_CONFIG", os.path.expanduser("~/homelab/agent/config.toml"))
+with open(cfg, "rb") as fh:
+    c = tomllib.load(fh)
+req = urllib.request.Request(f"http://127.0.0.1:{int(c.get('port', 8791))}/v1/find/fetch", method="POST",
+                             data=json.dumps({"q": " ".join(sys.argv[1:])}).encode(),
+                             headers={"Authorization": "Bearer " + c["token"], "Content-Type": "application/json"})
+try:
+    with urllib.request.urlopen(req, timeout=120) as r:
+        out = json.load(r)
+except urllib.error.HTTPError as e:
+    print("Could not search:", json.loads(e.read() or b"{}").get("detail", e.reason), file=sys.stderr)
+    sys.exit(1)
+if out.get("sent"):
+    print(f"Sent to the phone: {out['sent']['name']} ({out['sent']['size']} bytes).")
+elif out.get("choices"):
+    print(f"Several matches for '{out.get('q')}' - send one with: send-to-phone PATH")
+    for ch in out["choices"]:
+        print(f"  {ch.get('title')}  ->  {ch.get('path')}")
+else:
+    print(f"Nothing found for '{out.get('q')}'." + (f" ({out['error']})" if out.get("error") else ""))
+    sys.exit(1)

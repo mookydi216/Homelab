@@ -1,0 +1,10 @@
+TITLE	Wi-Fi power
+H	While it is on
+C	tx	Strength	1	Full,Medium,Low	Lower saves battery. The console has to be nearer to the router
+W	ps	Sleep between data	1	Saves battery. Streaming and online play can stutter
+H	Turn it off
+W	idle	When not used	1	After 5 minutes without a connection
+W	game	While you play	0	RetroArch games. It comes back when you close the game
+H	Now
+I	Strength	13 dBm	
+I	Sleep between data	On	

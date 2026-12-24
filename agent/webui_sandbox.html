@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sandbox</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/ui/lib/xterm.css">
+<style>
+:root{--bg:#1c1b1a;--panel:#2a2927;--panel2:#33312f;--line:#403f3b;--txt:#ece9e4;--mut:#a39f99;--acc:#c96442;--acc2:#e08a68;--bad:#d16a5a}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--txt);font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:8px;padding:10px 16px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+header a,.ic{color:var(--txt);text-decoration:none;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:7px 12px;font:inherit;cursor:pointer}
+.pri{background:var(--acc)!important;border-color:var(--acc)!important;color:#fff!important}
+.bad{color:var(--bad)}
+.grow{flex:1}#st{color:var(--mut);font-size:13px}
+main{flex:1;min-height:0;display:flex;flex-direction:column;padding:14px 16px;max-width:1100px;width:100%;margin:0 auto;gap:12px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}.row .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sub{color:var(--mut);font-size:12px}
+.form{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select{background:var(--panel2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:7px 10px;font:inherit}
+input[type=text]{flex:1;min-width:160px}input[type=number]{width:80px}
+#term{flex:1;min-height:320px;background:#000;border-radius:12px;padding:6px;display:none}
+#term.show{display:block}
+.empty{color:var(--mut);padding:10px 0}
+</style></head><body>
+<header><a id="back" href="/ui/app">&#8592;</a><b>Sandbox</b><span id="info" class="grow sub"></span><span id="st"></span></header>
+<main>
+  <div class="card" id="mk">
+    <div class="form">
+      <select id="img"></select>
+      <label class="sub">minutes <input type="number" id="min" value="20" min="1" max="240"></label>
+      <label class="sub"><input type="checkbox" id="net"> network</label>
+      <button class="ic pri" id="new">Start</button>
+    </div>
+  </div>
+  <div class="card" id="list"><div class="empty">Loading...</div></div>
+  <div class="form" id="bar" hidden><b id="cur"></b><span class="grow"></span><button class="ic" id="close">Close terminal</button></div>
+  <div id="term"></div>
+</main>
+<script src="/ui/lib/xterm.js"></script>
+<script src="/ui/lib/xterm-addon-fit.js"></script>
+<script>
+const HLS=(()=>{try{return sessionStorage.getItem('hl_s')||''}catch(_){return ''}})();
+if(!HLS)location.replace('/');
+const $=s=>document.querySelector(s);
+function signedOut(){try{sessionStorage.removeItem('hl_s');sessionStorage.removeItem('hl_a')}catch(_){}location.replace('/')}
+async function api(path,o){o=Object.assign({headers:{}},o||{});o.headers['Authorization']='Bearer '+HLS;
+  if(o.body&&!o.headers['content-type'])o.headers['content-type']='application/json';
+  const r=await fetch('/ui/api'+path,o);if(r.status===401){signedOut();throw new Error('auth')}return r}
+try{if(sessionStorage.getItem('hl_a'))$('#back').href='/ui/account'}catch(_){}
+const say=t=>{$('#st').textContent=t;if(t)setTimeout(()=>{if($('#st').textContent===t)$('#st').textContent=''},4000)};
+async function fail(r,d){let m='';try{m=(await r.json()).detail}catch(_){}say(m||d)}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const b64=u8=>{let s='';for(const c of u8)s+=String.fromCharCode(c);return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+
+async function load(){
+  const r=await api('/sandbox');if(!r.ok)return fail(r,'Could not load sandboxes');
+  const d=await r.json(),l=$('#list');l.textContent='';
+  $('#info').textContent=d.docker===false?'Docker is not available on the server':'';
+  if(!$('#img').options.length)for(const i of d.images||[])$('#img').add(new Option(i,i));
+  $('#net').parentNode.hidden=!d.network_allowed;$('#min').max=d.max_minutes||240;
+  if(!d.sandboxes.length){const e=document.createElement('div');e.className='empty';e.textContent='No sandboxes yet.';l.append(e);return}
+  for(const c of d.sandboxes){
+    const row=document.createElement('div');row.className='row';
+    const t=document.createElement('div');t.className='t';t.textContent=c.image;
+    const s=document.createElement('div');s.className='sub';
+    s.textContent=(c.network?'network on, ':'')+'ends '+new Date(c.expires*1000).toLocaleTimeString();
+    const o=document.createElement('button');o.className='ic pri';o.textContent='Terminal';o.onclick=()=>openTerm(c);
+    const x=document.createElement('button');x.className='ic bad';x.textContent='Delete';x.onclick=()=>del(c);
+    row.append(t,s,o,x);l.append(row)}
+}
+$('#new').onclick=async()=>{
+  const b=$('#new');b.disabled=true;
+  try{const r=await api('/sandbox',{method:'POST',body:JSON.stringify({image:$('#img').value,minutes:+$('#min').value||20,network:$('#net').checked})});
+    if(!r.ok)await fail(r,'Could not start');else{await load();openTerm(await r.json())}}
+  finally{b.disabled=false}};
+async function del(c){
+  if(cur&&cur.cid===c.id)closeTerm();
+  const r=await api('/sandbox/'+encodeURIComponent(c.id),{method:'DELETE'});if(!r.ok)await fail(r,'Could not delete');load()}
+
+// -- terminal: output by long-poll with an offset (`ack`), input with a running count (`at`), so a lost
+// answer or request is repeated without losing or doubling anything.
+let cur=null,term=null,fit=null;
+function closeTerm(){
+  if(!cur)return;cur.stop=true;
+  api('/sandbox/shell/'+cur.sid,{method:'DELETE'}).catch(()=>{});
+  if(term){term.dispose();term=null}
+  cur=null;$('#term').classList.remove('show');$('#bar').hidden=true}
+$('#close').onclick=closeTerm;
+async function openTerm(c){
+  closeTerm();
+  const r=await api('/sandbox/'+encodeURIComponent(c.id)+'/shell',{method:'POST',body:JSON.stringify({rows:24,cols:80})});
+  if(!r.ok)return fail(r,'Could not open a terminal');
+  const sid=(await r.json()).sid;
+  const me=cur={cid:c.id,sid,stop:false,out:0,sent:0,queue:[],busy:false};
+  $('#cur').textContent=c.image;$('#bar').hidden=false;$('#term').classList.add('show');
+  term=new Terminal({convertEol:false,cursorBlink:true,fontSize:14,theme:{background:'#000'}});
+  fit=new FitAddon.FitAddon();term.loadAddon(fit);term.open($('#term'));fit.fit();term.focus();
+  const resize=()=>{if(cur!==me)return;fit.fit();api('/sandbox/shell/'+sid+'/resize',{method:'POST',body:JSON.stringify({rows:term.rows,cols:term.cols})}).catch(()=>{})};
+  addEventListener('resize',resize);resize();
+  const enc=new TextEncoder();
+  async function pump(){
+    if(me.busy)return;me.busy=true;
+    let wait=500;
+    while(!me.stop&&me.queue.length){
+      const chunk=me.queue.join('');me.queue=[];
+      const bytes=enc.encode(chunk);
+      for(;;){  // repeat the same request (same `at`) until the server confirms it
+        if(me.stop)break;
+        try{const rr=await api('/sandbox/shell/'+sid+'/send',{method:'POST',body:JSON.stringify({d:b64(bytes),at:me.sent})});
+          if(rr.status===404){me.stop=true;break}
+          if(rr.ok){me.sent=(await rr.json()).at;wait=500;break}}catch(e){}
+        await sleep(wait);wait=Math.min(wait*2,8000)}}
+    me.busy=false}
+  term.onData(d=>{me.queue.push(d);pump()});
+  (async()=>{  // output loop
+    let wait=500;
+    while(!me.stop){
+      try{const rr=await api('/sandbox/shell/'+sid+'/recv?ack='+me.out+'&wait=20');
+        if(rr.status===404){term&&term.write('\r\n[the sandbox has ended]\r\n');break}
+        if(!rr.ok)throw new Error(rr.status);
+        const d=await rr.json();wait=500;
+        if(d.d){const u=unb64(d.d);if(cur===me&&term)term.write(u)}
+        me.out=d.next;
+        if(d.eof){term&&term.write('\r\n[shell closed]\r\n');break}
+      }catch(e){if(me.stop)break;await sleep(wait);wait=Math.min(wait*2,8000)}}
+    me.stop=true})();
+}
+load();setInterval(()=>{if(!document.hidden)load()},30000);
+</script>
+</body></html>

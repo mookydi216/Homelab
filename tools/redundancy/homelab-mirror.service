@@ -1,0 +1,5 @@
+[Unit]
+Description=Copy the Homelab agent and Claude Code settings from the HDD to the NVMe (redundancy)
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/homelab-mirror

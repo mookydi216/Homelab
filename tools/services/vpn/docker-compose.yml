@@ -1,0 +1,29 @@
+# Download VPN (Gluetun + free Cloudflare WARP WireGuard). qBittorrent, Prowlarr, Radarr, Sonarr and Lidarr use it (network_mode
+# "container:gluetun" in their compose files); if the tunnel drops they have NO internet (Gluetun's kill switch).
+# Their web pages are published from here: qBittorrent :8085 (+6881 torrents), Prowlarr :9696.
+name: vpn
+services:
+  gluetun:
+    container_name: gluetun
+    image: qmcgaw/gluetun:v3
+    cap_add: [NET_ADMIN]
+    devices: [/dev/net/tun:/dev/net/tun]
+    env_file: .env
+    environment:
+      VPN_SERVICE_PROVIDER: custom
+      VPN_TYPE: wireguard
+      FIREWALL_OUTBOUND_SUBNETS: 192.168.1.0/24,100.64.0.0/10
+      WIREGUARD_MTU: "1280"
+      DNS_KEEP_NAMESERVER: "off"
+      TZ: Europe/Lisbon
+    ports:
+      - "8085:8085"
+      - "6881:6881"
+      - "6881:6881/udp"
+      - "9696:9696"   # Prowlarr
+      - "7878:7878"   # Radarr
+      - "8989:8989"   # Sonarr
+      - "8686:8686"   # Lidarr
+      - "5299:5299"   # LazyLibrarian (books + audiobooks)
+    restart: unless-stopped
+    mem_limit: 256m

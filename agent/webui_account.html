@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Homelab</title>
+<link rel="icon" href="/favicon.ico">
+<style>
+:root{--bg:#262624;--panel:#2f2f2d;--panel2:#363634;--line:#403f3b;--txt:#e8e6e3;--mut:#a39f99;
+  --acc:#c96442;--acc2:#d97757;--ok:#7fae71;--warn:#d6a74a;--bad:#d16a5a;}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--txt);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line);flex-wrap:wrap;
+  background:var(--panel);position:sticky;top:0;z-index:5}
+.logo{width:30px;height:30px;border-radius:8px;background:var(--acc);display:flex;align-items:center;justify-content:center}
+.name{font-weight:600}.who{color:var(--mut);font-size:13px}.spacer{flex:1}
+.tabs{display:flex;gap:4px;background:#1f1e1d;border-radius:10px;padding:3px;flex-wrap:wrap}
+.tab{padding:6px 14px;border-radius:8px;font-size:13px;cursor:pointer;color:var(--mut);border:0;background:none}
+.tab.sel{background:var(--panel2);color:var(--txt)}
+.ic{background:none;border:1px solid var(--line);color:var(--mut);border-radius:8px;padding:6px 10px;cursor:pointer;font-size:13px}
+.wrap{max-width:960px;margin:0 auto;padding:16px}
+.view{display:none}.view.sel{display:block}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:14px}
+.row{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line)}
+.row:first-child{border-top:0}
+.row .t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+.sub{color:var(--mut);font-size:12px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.b{border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer}
+.b.pri{background:var(--acc);border-color:var(--acc);color:#fff}.b.bad{color:var(--bad)}
+.b:disabled{opacity:.5;cursor:default}
+.empty{color:var(--mut);font-size:13px;padding:6px 0}
+.bar{height:6px;background:#1f1e1d;border-radius:3px;overflow:hidden;margin-top:6px}.bar>i{display:block;height:100%;background:var(--acc)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:6px}
+.grid .th{aspect-ratio:1;background:#1f1e1d;border-radius:8px;overflow:hidden;cursor:pointer;position:relative}
+.grid .th img{width:100%;height:100%;object-fit:cover;display:block}
+.grid .th{transition:transform .12s,box-shadow .12s}
+.grid .th:hover{transform:scale(1.03);box-shadow:0 4px 14px #0008;z-index:1}
+.grid .gh{grid-column:1/-1;position:sticky;top:0;z-index:2;background:linear-gradient(var(--panel),var(--panel) 70%,transparent);font-weight:700;padding:10px 2px 6px;font-size:14px;letter-spacing:.2px}
+.grid .gh small{color:var(--mut);font-weight:400;margin-left:8px}
+.grid .th .v{position:absolute;right:6px;bottom:4px;font-size:12px;color:#fff;text-shadow:0 0 3px #000}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
+.sheet.show{display:flex}
+.sheet .inner{background:var(--panel);border:1px solid var(--line);border-radius:14px;width:100%;max-width:900px;max-height:94vh;overflow:auto;padding:16px}
+.sheet h3{margin:0 0 10px;font-size:16px}
+.stage{position:relative;display:inline-block;max-width:100%;touch-action:none}
+.stage img{max-width:100%;max-height:62vh;display:block;border-radius:6px}
+.crop{position:absolute;border:2px solid #fff;box-shadow:0 0 0 9999px rgba(0,0,0,.45);cursor:move}
+.crop i{position:absolute;right:-8px;bottom:-8px;width:16px;height:16px;background:#fff;border-radius:50%;cursor:nwse-resize}
+label.s{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut);margin:4px 0}
+label.s input[type=range]{flex:1}
+input,select{background:#1f1e1d;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:14px}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1f1e1d;border:1px solid var(--line);
+  padding:9px 14px;border-radius:10px;font-size:13px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:30}
+.toast.show{opacity:1}
+</style>
+<style id="looks">
+/* ---- Looks: the same five themes as the phone/watch apps (design/theme-*.png). Each theme sets
+   both naming schemes in use (web UI: --panel/--txt/--mut/--acc/--ok, pen: --card/--fg/--dim/--accent). */
+:root[data-look]{--panel2:var(--surf2)}
+:root[data-look]{--panel:var(--surf);--card:var(--surf);--txt:var(--text);--fg:var(--text);--mut:var(--mute);--dim:var(--mute);
+  --acc:var(--a1);--accent:var(--a1);--acc2:var(--a2);--accent2:var(--a2);--ok:var(--good)}
+:root[data-look=basic]{--bg:#121417;--surf:#1b1e23;--surf2:#2a2f36;--line:#2c3138;--text:#eceef1;--mute:#98a0aa;
+  --a1:#4c8dff;--a2:#7aa7ff;--good:#3ecf8e;--warn:#f5a524;--bad:#f0605d}
+@media (prefers-color-scheme: light){:root[data-look=basic]{--bg:#f5f6f8;--surf:#fff;--surf2:#e6e9ee;--line:#d9dde3;
+  --text:#15181c;--mute:#5f6874;--a1:#2f6fe0;--a2:#5a8cf0;--good:#1f9d63;--warn:#c77d00;--bad:#d23f3b}}
+:root[data-look=forest]{--bg:#161a13;--surf:#20251b;--surf2:#2a3022;--line:#3d4632;--text:#e6e1cc;--mute:#9b9a80;
+  --a1:#a8b86a;--a2:#c9a54e;--good:#8fb35a;--warn:#d9a441;--bad:#c8553d;--deco:#262d20}
+:root[data-look=sand]{--bg:#e6dfcb;--surf:#f1ecdd;--surf2:#ddd4bb;--line:#b9ad8a;--text:#2b2a1f;--mute:#6f6a52;
+  --a1:#56662b;--a2:#9a4e24;--good:#4f7a2a;--warn:#b07a12;--bad:#a3361f;--deco:#d3c9ab}
+:root[data-look=tactical]{--bg:#0a0c09;--surf:#10140e;--surf2:#1c2318;--line:#2d3826;--text:#d6e4c4;--mute:#7c8c6c;
+  --a1:#ff8a1f;--a2:#b4e04e;--good:#a5d84a;--warn:#ff8a1f;--bad:#ff4b3a;--deco:#1a2116}
+:root[data-look=hightech]{--bg:#070b14;--surf:#111a2d;--surf2:#1a2740;--line:#20345a;--text:#e6f1ff;--mute:#7d93b5;
+  --a1:#22d3ee;--a2:#a78bfa;--good:#34d399;--warn:#fbbf24;--bad:#fb7185}
+/* backdrops */
+:root[data-look=forest] body,:root[data-look=sand] body{background-color:var(--bg);background-attachment:fixed;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='520' height='520' fill='none' stroke='%23888' stroke-opacity='.16' stroke-width='1.2'%3E%3Cellipse cx='380' cy='300' rx='150' ry='90'/%3E%3Cellipse cx='380' cy='300' rx='110' ry='62'/%3E%3Cellipse cx='382' cy='300' rx='70' ry='36'/%3E%3Cellipse cx='384' cy='301' rx='32' ry='14'/%3E%3Cpath d='M-10 110C80 60 150 150 250 100S420 40 530 90'/%3E%3Cpath d='M-10 150C90 100 150 195 260 140S420 85 530 130'/%3E%3Cellipse cx='90' cy='420' rx='90' ry='50'/%3E%3Cellipse cx='90' cy='420' rx='50' ry='26'/%3E%3C/svg%3E")}
+:root[data-look=tactical] body{background-color:var(--bg);background-attachment:fixed;
+  background-image:repeating-linear-gradient(0deg,rgba(180,224,78,.03) 0 1px,transparent 1px 3px),
+  linear-gradient(var(--deco) 1px,transparent 1px),linear-gradient(90deg,var(--deco) 1px,transparent 1px);
+  background-size:auto,34px 34px,34px 34px}
+:root[data-look=hightech] body{background-color:var(--bg);background-attachment:fixed;
+  background-image:radial-gradient(rgba(125,147,181,.22) 1px,transparent 1px),
+  radial-gradient(120% 60% at 85% 0%,rgba(34,211,238,.14),transparent 60%),radial-gradient(90% 50% at 0% 100%,rgba(167,139,250,.14),transparent 60%);
+  background-size:18px 18px,auto,auto}
+/* lettering + shape */
+:root[data-look=forest] body,:root[data-look=sand] body{font-family:Bahnschrift,"DIN Alternate","Roboto Condensed",system-ui,sans-serif}
+:root[data-look=forest] :is(h1,h2,h3,header,.name,.title,button,.tab,label),:root[data-look=sand] :is(h1,h2,h3,header,.name,.title,button,.tab,label){letter-spacing:.08em}
+:root[data-look=tactical] body,:root[data-look=tactical] :is(input,button,textarea,select){font-family:Consolas,"Cascadia Mono","DejaVu Sans Mono",monospace}
+:root[data-look=tactical] :is(h1,h2,h3,header,.name,.title,button,.tab,label){letter-spacing:.12em;text-transform:uppercase}
+:root[data-look=hightech] body{font-family:"Segoe UI Variable Display","Segoe UI",Inter,system-ui,sans-serif}
+:root:is([data-look=forest],[data-look=sand],[data-look=tactical]) *:not(.dot):not(.look-dot){border-radius:2px!important}
+:root[data-look=tactical] :is(.card,.panel,section,.box){box-shadow:inset 3px 0 0 var(--a2)}
+:root[data-look=hightech] :is(.card,.panel,section,.box,header){box-shadow:0 0 0 1px rgba(34,211,238,.10),0 10px 30px rgba(0,0,0,.35)}
+:root[data-look] .tabs{background:var(--surf2)}
+:root[data-look=hightech] button.bad{background:transparent;color:var(--bad);border-color:var(--bad)}
+:root[data-look=hightech] button:not(.tab):not(.ic):not(.bad){background-image:linear-gradient(90deg,#22d3ee,#a78bfa);color:#04101c;border-color:transparent}
+:root[data-look] :is(input,textarea,select){background:var(--surf2);color:var(--text);border-color:var(--line)}
+/* the picker */
+#look{position:fixed;right:10px;bottom:10px;z-index:99;display:flex;gap:6px;align-items:center;padding:6px 8px;
+  background:var(--surf,#222);border:1px solid var(--line,#444);border-radius:20px;font:12px system-ui,sans-serif;color:var(--mute,#aaa);opacity:.85}
+#look:hover{opacity:1}
+#look .look-dot{width:16px;height:16px;border-radius:50%;cursor:pointer;border:2px solid transparent}
+#look .look-dot.sel{border-color:var(--text,#fff)}
+</style>
+<script>
+(function(){var L=["basic","forest","sand","tactical","hightech"],N={basic:"Basic",forest:"Forest",sand:"Sand",tactical:"Tactical",hightech:"High-tech"},
+ C={basic:"#4c8dff",forest:"#a8b86a",sand:"#c8b88a",tactical:"#ff8a1f",hightech:"#22d3ee"},cur="basic";
+ try{cur=localStorage.getItem("look")||"basic"}catch(e){}
+ if(L.indexOf(cur)<0)cur="basic";document.documentElement.setAttribute("data-look",cur);
+ addEventListener("DOMContentLoaded",function(){var b=document.createElement("div");b.id="look";b.title="Look";
+  b.appendChild(document.createTextNode("Look"));
+  L.forEach(function(k){var d=document.createElement("span");d.className="look-dot"+(k==cur?" sel":"");d.title=N[k];d.style.background=C[k];
+   d.onclick=function(){cur=k;document.documentElement.setAttribute("data-look",k);try{localStorage.setItem("look",k)}catch(e){}
+    b.querySelectorAll(".look-dot").forEach(function(x){x.classList.toggle("sel",x===d)})};b.appendChild(d)});
+  document.body.appendChild(b)})})();
+</script>
+</head>
+<body>
+<header>
+  <div class="logo">&#9729;</div>
+  <div><div class="name" id="srv">Homelab</div><div class="who" id="who"></div></div>
+  <div class="spacer"></div>
+  <div class="tabs" id="tabs">
+    <button class="tab" data-v="files" data-p="cloud">Files</button>
+    <button class="tab" data-v="photos" data-p="cloud">Photos</button>
+    <button class="tab" data-v="albums" data-p="cloud">Albums</button>
+    <button class="tab" data-v="tiles" data-p="view">Tiles</button>
+    <button class="tab" data-v="receive" data-p="receive">Receive</button>
+    <button class="tab" data-v="send" data-p="upload">Send</button>
+  </div>
+  <a class="ic" id="mediaa" href="/ui/media" hidden style="text-decoration:none;color:inherit">Media</a>
+  <a class="ic" id="chata" href="/ui/chat" hidden style="text-decoration:none;color:inherit">Claude chat</a>
+  <a class="ic" id="screena" href="/ui/screen" hidden style="text-decoration:none;color:inherit">Screens</a>
+  <a class="ic" id="cama" href="/ui/camera" hidden style="text-decoration:none;color:inherit">Camera</a>
+  <a class="ic" id="notea" href="/ui/notes" hidden style="text-decoration:none;color:inherit">Notes</a>
+  <a class="ic" id="sanda" href="/ui/sandbox" hidden style="text-decoration:none;color:inherit">Sandbox</a>
+  <a class="ic" id="extrasa" href="/ui/extras" style="text-decoration:none;color:inherit">More</a>
+  <button class="ic" id="logout">Sign out</button>
+</header>
+<div class="wrap">
+  <div class="view" id="files">
+    <div class="card"><div class="btns"><b id="crumbs" style="flex:1;min-width:0"></b>
+      <button class="b" id="up">Up</button><button class="b" id="mk">New folder</button>
+      <label class="b pri">Upload<input type="file" id="upl" multiple hidden></label>
+      <button class="b" id="trashb">Trash</button><button class="b" id="linksb">Links</button></div>
+      <div class="sub" id="usage"></div><div class="bar"><i id="usebar" style="width:0"></i></div></div>
+    <div class="card" id="flist"></div>
+  </div>
+  <div class="view" id="photos"><div class="card"><div class="grid" id="pgrid"></div>
+    <div class="btns" style="margin-top:10px"><button class="b" id="pmore" hidden>More</button></div></div></div>
+  <div class="view" id="albums"><div class="card" id="alist"></div></div>
+  <div class="view" id="tiles"><div class="tiles" id="tlist"></div></div>
+  <div class="view" id="receive"><div class="card"><b>Receive files</b>
+    <div class="sub">A receive link lets anyone send you files and nothing else. Every file is virus-scanned; documents, text,
+      pictures, audio and video arrive by themselves, anything else waits for a manager to approve it.</div>
+    <div class="btns" style="margin-top:8px"><button class="b pri" id="newrecv">New receive link</button></div></div>
+    <div class="card" id="rlinks"></div><div class="card" id="rwait" hidden></div></div>
+  <div class="view" id="send"><div class="card"><b>Send files</b>
+    <div class="sub">Pick files to send. Documents, text, pictures, audio and video arrive after a virus check;
+      anything else has to be approved first.</div>
+    <div class="btns" style="margin-top:8px"><label class="b pri">Choose files<input type="file" id="supl" multiple hidden></label></div>
+    <div id="sres" style="margin-top:8px"></div></div></div>
+  <div class="view" id="none"><div class="card empty">This account has nothing it can open in the browser yet. Ask a manager to give it the Cloud permission.</div></div>
+</div>
+<div class="sheet" id="sheet"><div class="inner" id="sheetin"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+// An account's page (F9): its own cloud, gallery + photo editor, albums and module tiles. The session
+// lives in this tab only; the server lets it reach nothing but these areas.
+const HLS=(()=>{try{return sessionStorage.getItem('hl_s')||''}catch(_){return ''}})();
+if(!HLS)location.replace('/');
+let ME={perms:[]};
+const $=s=>document.querySelector(s),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
+const can=p=>ME.perms.includes(p);
+function signedOut(){try{sessionStorage.removeItem('hl_s');sessionStorage.removeItem('hl_a')}catch(_){}location.replace('/')}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2800)}
+async function api(path,o){o=Object.assign({headers:{}},o||{});o.headers['Authorization']='Bearer '+HLS;
+  if(o.body&&!o.headers['content-type'])o.headers['content-type']='application/json';
+  const r=await fetch('/ui/api'+path,o);if(r.status===401){signedOut();throw new Error('auth')}return r}
+async function fail(r){let d='';try{d=(await r.json()).detail||''}catch(_){}toast(d||('Failed ('+r.status+')'))}
+async function jget(path){const r=await api(path);if(!r.ok){await fail(r);return null}return r.json()}
+async function jsend(method,path,body){const r=await api(path,{method,body:body?JSON.stringify(body):undefined});
+  if(!r.ok){await fail(r);return null}return r.json().catch(()=>({}))}
+async function blobUrl(path,o){const r=await api(path,o);if(!r.ok)throw r;return URL.createObjectURL(await r.blob())}
+const q=s=>encodeURIComponent(s);
+const join=(a,b)=>a?a+'/'+b:b;
+const size=n=>n<1024?n+' B':n<1048576?(n/1024).toFixed(0)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(2)+' GB';
+const IMG=/\.(jpe?g|png|webp|gif|bmp|tiff?|heic)$/i;
+function sheet(title,nodes){const i=$('#sheetin');i.textContent='';i.append(el('h3',null,title),...nodes);
+  const close=el('button','b','Close');close.onclick=hide;i.append(el('div','btns'));i.lastChild.append(close);$('#sheet').classList.add('show')}
+function hide(){$('#sheet').classList.remove('show');$('#sheetin').textContent=''}
+$('#sheet').onclick=e=>{if(e.target.id==='sheet')hide()};
+async function save(path,name){try{const u=await blobUrl(path);const a=el('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),30000)}catch(r){if(r.status)fail(r);else toast('Download failed')}}
+function btn(t,f,c){const b=el('button','b'+(c?' '+c:''),t);b.onclick=f;return b}
+
+// ---- files
+let cwd='';
+async function loadFiles(){
+  const j=await jget('/cloud/list?path='+q(cwd));if(!j)return;
+  $('#crumbs').textContent='/'+cwd;$('#up').disabled=!cwd;
+  $('#usage').textContent=size(j.used)+' used'+(j.quota?' of '+size(j.quota):'');
+  $('#usebar').style.width=(j.quota?Math.min(100,100*j.used/j.quota):0)+'%';
+  const L=$('#flist');L.textContent='';
+  if(!j.entries.length)L.append(el('div','empty','Empty folder.'));
+  for(const e of j.entries){const p=join(cwd,e.name),r=el('div','row');
+    const t=el('div','t',(e.dir?'\u{1F4C1} ':'')+e.name);
+    t.onclick=()=>{if(e.dir){cwd=p;loadFiles()}else if(IMG.test(e.name))viewer(p,e.name);else save('/cloud/read?path='+q(p),e.name)};
+    r.append(t,el('span','sub',e.dir?'':size(e.size)),btn('⋯',()=>fileMenu(p,e)));L.append(r)}
+}
+function fileMenu(p,e){const n=[];
+  n.push(btn(e.dir?'Download as zip':'Download',()=>{hide();e.dir?save('/cloud/zip?path='+q(p),e.name+'.zip'):save('/cloud/read?path='+q(p),e.name)}));
+  if(!e.dir&&IMG.test(e.name)&&can('media'))n.push(btn('Edit photo',()=>{hide();editor(p)}));
+  n.push(btn('Rename',async()=>{const to=prompt('New name',e.name);if(!to||to===e.name)return;
+    if(await jsend('POST','/cloud/move',{src:p,dst:join(cwd,to)})){hide();loadFiles()}}));
+  n.push(btn('Share link',async()=>{const d=prompt('Link works for how many days? (1-30)','7');if(!d)return;
+    const j=await jsend('POST','/cloud/share',{path:p,days:+d||7});if(!j)return;hide();
+    sheet('Share link',[el('p',null,j.url||j.warning||''),btn('Copy',()=>{navigator.clipboard.writeText(j.url).then(()=>toast('Copied'))})])}));
+  // share a folder with another account (read-only or read & write): it appears in their "Shared with me"
+  if(e.dir&&!p.startsWith('Shared with me'))n.push(btn('Share with an account',async()=>{const g=await jget('/cloud/grants');if(!g)return;
+    if(!g.accounts.length){toast('There are no other accounts on this server');return}
+    const pick=el('select');for(const a of g.accounts){const o=el('option',null,a);o.value=a;pick.append(o)}
+    const go=async m=>{const j=await jsend('POST','/cloud/grants',{path:p,to:pick.value,mode:m});
+      if(j){hide();toast('"'+e.name+'" shared with '+pick.value+(m==='rw'?' (read & write)':' (read-only)'))}};
+    sheet('Share "'+e.name+'" with',[pick,el('p','sub','They see it in their cloud under "Shared with me".'),
+      btn('Read-only',()=>go('r')),btn('Read & write',()=>go('rw'))])}));
+  if(e.dir)n.push(btn('Make album',async()=>{const nm=prompt('Album name',e.name);if(nm==null)return;
+    if(await jsend('POST','/albums',{path:p,name:nm})){hide();toast('Album made - share it from Albums')}}));
+  n.push(btn('Delete',async()=>{if(!confirm('Move "'+e.name+'" to the trash?'))return;
+    if(await jsend('DELETE','/cloud?path='+q(p))){hide();loadFiles()}},'bad'));
+  const w=el('div','btns');w.append(...n);sheet(e.name,[w])}
+$('#up').onclick=()=>{cwd=cwd.split('/').slice(0,-1).join('/');loadFiles()};
+$('#mk').onclick=async()=>{const n=prompt('Folder name');if(n&&await jsend('POST','/cloud/mkdir',{path:join(cwd,n)}))loadFiles()};
+$('#upl').onchange=async e=>{const fs=[...e.target.files];e.target.value='';
+  for(const f of fs){if(f.size>80*1048576){toast(f.name+' is over 80 MB - use the phone app');continue}
+    toast('Uploading '+f.name+'…');
+    const r=await api('/cloud/write?path='+q(join(cwd,f.name)),{method:'POST',body:f,headers:{'content-type':'application/octet-stream'}});
+    if(!r.ok)await fail(r)}
+  loadFiles()};
+$('#trashb').onclick=async()=>{const j=await jget('/cloud/trash');if(!j)return;const L=el('div');
+  if(!j.trash.length)L.append(el('div','empty','The trash is empty.'));
+  for(const t of j.trash){const r=el('div','row');r.append(el('div','t',t.token.split('_').slice(1).join('_')),
+    el('span','sub',new Date(t.when*1000).toLocaleString()),
+    btn('Restore',async()=>{if(await jsend('POST','/cloud/restore',{token:t.token})){r.remove();loadFiles()}}));L.append(r)}
+  sheet('Trash ('+size(j.bytes)+')',[L,btn('Empty trash',async()=>{if(!confirm('Delete everything in the trash for good?'))return;
+    const x=await jsend('POST','/cloud/trash/empty');if(x){toast('Freed '+size(x.freed));hide();loadFiles()}},'bad')])};
+$('#linksb').onclick=async()=>{const j=await jget('/cloud/shares');if(!j)return;const L=el('div');
+  if(!j.shares.length)L.append(el('div','empty','No share links.'));
+  for(const s of j.shares){const r=el('div','row');r.append(el('div','t','/'+s.path),
+    btn('Copy',()=>navigator.clipboard.writeText(s.url||'').then(()=>toast('Copied'))),
+    btn('Revoke',async()=>{if(await jsend('DELETE','/cloud/shares/'+q(s.token)))r.remove()},'bad'));L.append(r)}
+  // folders shared with other accounts (shared_grants.py)
+  const g=await jget('/cloud/grants');
+  if(g&&g.given.length){L.append(el('h3',null,'Shared with accounts'));
+    for(const x of g.given){const r=el('div','row');r.append(el('div','t','/'+x.path+' → '+x.to),
+      el('span','sub',x.mode==='rw'?'read & write':'read-only'),
+      btn('Stop sharing',async()=>{if(await jsend('DELETE','/cloud/grants/'+q(x.id)))r.remove()},'bad'));L.append(r)}}
+  sheet('Share links',[L])};
+
+// ---- photos (+ albums use the same grid)
+function thumbGrid(G,items,thumbPath,open){
+  const io=new IntersectionObserver(es=>es.forEach(x=>{if(!x.isIntersecting)return;io.unobserve(x.target);
+    const it=x.target._it;blobUrl(thumbPath(it.p)).then(u=>x.target.querySelector('img').src=u).catch(()=>{})}));
+  for(const it of items){const d=el('div','th');d._it=it;d.append(el('img'));if(it.kind==='video')d.append(el('span','v','▶'));
+    d.onclick=()=>open(it);G.append(d);io.observe(d)}}
+let pOff=0;
+async function loadPhotos(more){if(!more){pOff=0;allPics=[];lastLabel='';$('#pgrid').textContent=''}
+  const j=await jget('/media/library?offset='+pOff+'&limit=120');if(!j)return;pOff+=j.items.length;
+  if(!j.total)$('#pgrid').append(el('div','empty','No photos yet.'));
+  // grouped by month, newest first, like a phone gallery; the picture viewer steps through the pictures with the arrow keys
+  const G=$('#pgrid');let last='',cnt=0,head=null;
+  const names=['January','February','March','April','May','June','July','August','September','October','November','December'];
+  const groups=[];for(const it of j.items){const d=new Date(it.mtime*1000),lab=names[d.getMonth()]+' '+d.getFullYear();
+    if(!groups.length||groups[groups.length-1][0]!==lab)groups.push([lab,[]]);groups[groups.length-1][1].push(it)}
+  allPics=allPics.concat(j.items.filter(i=>i.kind!=='video'));
+  for(const [lab,its] of groups){
+    if(lab!==lastLabel){const h=el('div','gh',lab);h.append(el('small',null,its.length+(its.length>1?' items':' item')));G.append(h);lastLabel=lab}
+    thumbGrid(G,its,p=>'/media/thumb?path='+q(p),it=>it.kind==='video'?save('/cloud/read?path='+q(it.p),it.p.split('/').pop()):viewer(it.p,it.p.split('/').pop()))}
+  $('#pmore').hidden=pOff>=j.total}
+let allPics=[],lastLabel='';
+$('#pmore').onclick=()=>loadPhotos(true);
+async function viewer(p,name,read){const img=el('img');img.style.cssText='max-width:100%;max-height:70vh;display:block;margin:auto';
+  const w=el('div','btns');w.append(btn('Download',()=>save((read||'/cloud/read?path=')+q(p),name)));
+  if(!read&&can('media'))w.append(btn('Edit',()=>{hide();editor(p)},'pri'));
+  const i=allPics.findIndex(x=>x.p===p);
+  if(!read&&i>=0){const step=d=>{const n=allPics[i+d];if(n){hide();viewer(n.p,n.p.split('/').pop())}};
+    w.prepend(btn('\u2039 Newer',()=>step(-1)),btn('Older \u203a',()=>step(1)));
+    document.onkeydown=e=>{if(!$('.sheet.show'))return;if(e.key==='ArrowLeft')step(-1);else if(e.key==='ArrowRight')step(1)}}
+  sheet(name,[img,w]);try{img.src=await blobUrl((read?read:'/cloud/read?path=')+q(p))}catch(_){toast('Could not open the picture')}}
+
+// ---- photo editor (the same /v1/media ops as the phone)
+function editor(p){
+  const E={rotate:0,flip:'',crop:null,exposure:0,brightness:1,contrast:1,saturation:1,warmth:0,sharpness:1,filter:'',format:'',quality:90,max_dim:0};
+  let cropping=false,timer=0,seq=0;
+  const img=el('img'),stage=el('div','stage'),box=el('div','crop'),h=el('i');box.append(h);stage.append(img);
+  const ops=(noCrop)=>{const o={};for(const k in E){if(k==='crop'&&(noCrop||!E.crop))continue;if(k==='max_dim'&&!E.max_dim)continue;
+    if(k==='format'&&!E.format)continue;o[k]=E[k]}return o};
+  async function render(orig){const n=++seq;
+    try{const u=await blobUrl('/media/preview',{method:'POST',body:JSON.stringify({path:p,ops:orig?{}:ops(cropping),size:1024})});
+      if(n===seq){if(img.src)URL.revokeObjectURL(img.src);img.src=u}}catch(r){if(r.status)fail(r)}}
+  const later=()=>{clearTimeout(timer);timer=setTimeout(()=>render(),300)};
+  const sl=(k,lab,min,max,step)=>{const l=el('label','s',lab),i=el('input');i.type='range';i.min=min;i.max=max;i.step=step;i.value=E[k];
+    i.oninput=()=>{E[k]=+i.value;later()};l.append(i);return l};
+  function placeBox(){const c=E.crop||{x:0,y:0,w:1,h:1};Object.assign(box.style,{left:c.x*100+'%',top:c.y*100+'%',width:c.w*100+'%',height:c.h*100+'%'})}
+  box.onpointerdown=ev=>{ev.preventDefault();const R=stage.getBoundingClientRect(),c=Object.assign({x:0,y:0,w:1,h:1},E.crop),
+    sx=ev.clientX,sy=ev.clientY,resize=ev.target===h;box.setPointerCapture(ev.pointerId);
+    box.onpointermove=m=>{const dx=(m.clientX-sx)/R.width,dy=(m.clientY-sy)/R.height,n=Object.assign({},c);
+      if(resize){n.w=Math.min(1-c.x,Math.max(.05,c.w+dx));n.h=Math.min(1-c.y,Math.max(.05,c.h+dy))}
+      else{n.x=Math.min(1-c.w,Math.max(0,c.x+dx));n.y=Math.min(1-c.h,Math.max(0,c.y+dy))}
+      E.crop=n;placeBox()};
+    box.onpointerup=()=>{box.onpointermove=null}};
+  const cropB=btn('Crop',()=>{cropping=!cropping;cropB.classList.toggle('pri',cropping);
+    if(cropping){stage.append(box);placeBox()}else{box.remove();if(E.crop&&E.crop.w>.99&&E.crop.h>.99)E.crop=null}render()});
+  const cmp=btn('Hold to compare',()=>{});cmp.onpointerdown=()=>render(true);cmp.onpointerup=cmp.onpointerleave=()=>render();
+  const tools=el('div','btns');tools.append(
+    btn('↺',()=>{E.rotate=(E.rotate+270)%360;E.crop=null;render()}),btn('↻',()=>{E.rotate=(E.rotate+90)%360;E.crop=null;render()}),
+    btn('Flip ↔',()=>{E.flip=E.flip.includes('h')?E.flip.replace('h',''):E.flip+'h';E.crop=null;render()}),
+    btn('Flip ↕',()=>{E.flip=E.flip.includes('v')?E.flip.replace('v',''):E.flip+'v';E.crop=null;render()}),cropB,cmp);
+  const filt=el('select');for(const [v,t] of [['','No filter'],['bw','Black & white'],['sepia','Sepia'],['vivid','Vivid'],['auto','Auto'],['invert','Invert']]){const o=el('option',null,t);o.value=v;filt.append(o)}
+  filt.onchange=()=>{E.filter=filt.value;render()};
+  const fmt=el('select');for(const [v,t] of [['','Same format'],['jpeg','JPEG'],['png','PNG'],['webp','WebP']]){const o=el('option',null,t);o.value=v;fmt.append(o)}
+  fmt.onchange=()=>{E.format=fmt.value};
+  const md=el('select');for(const [v,t] of [[0,'Full size'],[3840,'4K (3840)'],[1920,'1920'],[1280,'1280'],[800,'800']]){const o=el('option',null,t);o.value=v;md.append(o)}
+  md.onchange=()=>{E.max_dim=+md.value};
+  const out=el('div','btns');out.append(filt,fmt,md,sl('quality','Quality',10,100,1));
+  const saveB=btn('Save as a copy',async()=>{saveB.disabled=true;
+    const j=await jsend('POST','/media/edit',{path:p,ops:ops(false)});saveB.disabled=false;
+    if(j){toast('Saved '+j.dst);hide();loadFiles();loadPhotos()}},'pri');
+  sheet('Edit · '+p.split('/').pop(),[stage,tools,sl('exposure','Exposure',-3,3,.1),sl('brightness','Brightness',0,2,.05),
+    sl('contrast','Contrast',0,2,.05),sl('saturation','Saturation',0,2,.05),sl('warmth','Warmth',-1,1,.05),sl('sharpness','Sharpness',0,4,.1),out,saveB]);
+  render()}
+
+// ---- albums
+async function loadAlbums(){const j=await jget('/albums');if(!j)return;const L=$('#alist');L.textContent='';
+  if(!j.albums.length)L.append(el('div','empty','No albums. Make one from a folder in Files (⋯ → Make album).'));
+  for(const a of j.albums){const r=el('div','row'),t=el('div','t',a.name);t.onclick=()=>openAlbum(a);
+    r.append(t,el('span','sub',a.role==='owner'?'yours · '+a.count+' people':'from '+a.owner+' · '+a.role));
+    if(a.role==='owner')r.append(btn('People',()=>people(a)));L.append(r)}}
+async function openAlbum(a){const G=el('div','grid'),w=el('div','btns');
+  if(a.role==='owner'||a.role==='write'){const l=el('label','b pri','Add photos'),i=el('input');i.type='file';i.multiple=true;i.hidden=true;i.accept='image/*,video/*';
+    i.onchange=async()=>{for(const f of i.files){const r=await api('/albums/'+q(a.id)+'/add?name='+q(f.name),{method:'POST',body:f,headers:{'content-type':'application/octet-stream'}});if(!r.ok)await fail(r)}hide();openAlbum(a)};
+    l.append(i);w.append(l)}
+  sheet(a.name,[w,G]);const j=await jget('/albums/'+q(a.id)+'/media');if(!j)return;
+  if(!j.total)G.append(el('div','empty','No photos in this album yet.'));
+  const base='/albums/'+q(a.id);
+  thumbGrid(G,j.items,p=>base+'/thumb?path='+q(p),it=>{const nm=it.p.split('/').pop();
+    if(it.kind==='video')save(base+'/read?path='+q(it.p),nm);else{hide();viewer(it.p,nm,base+'/read?path=')}})}
+function people(a){const L=el('div');
+  for(const m of a.members){const r=el('div','row');r.append(el('div','t',m.name),el('span','sub',m.role),
+    btn('Remove',async()=>{if(await jsend('DELETE','/albums/'+q(a.id)+'/members/'+q(m.name)))r.remove()},'bad'));L.append(r)}
+  const nm=el('input');nm.placeholder='Account name';const role=el('select');
+  for(const [v,t] of [['read','Can view'],['write','Can add']]){const o=el('option',null,t);o.value=v;role.append(o)}
+  const add=el('div','btns');add.append(nm,role,btn('Share',async()=>{if(await jsend('PUT','/albums/'+q(a.id)+'/members',{name:nm.value.trim(),role:role.value})){hide();loadAlbums()}},'pri'));
+  sheet('People in '+a.name,[L,add,btn('Stop sharing this album',async()=>{if(confirm('Stop sharing? The folder and its files stay.')&&await jsend('DELETE','/albums/'+q(a.id))){hide();loadAlbums()}},'bad')])}
+
+// ---- module tiles
+async function loadTiles(){const j=await jget('/modules');if(!j)return;const L=$('#tlist');L.textContent='';
+  if(!j.modules.length)L.append(el('div','card empty','No tiles are shared with this account.'));
+  for(const m of j.modules){const c=el('div','card');c.append(el('b',null,m.name));L.append(c);fillTile(c,m)}}
+async function fillTile(c,m){const body=el('div');c.append(body);
+  const t=await jget('/modules/'+q(m.id));if(!t)return;
+  if(t.link){const a=el('a',null,'Open');a.href=t.link;a.target='_blank';a.rel='noopener noreferrer';body.append(a)}
+  if(t.image){const i=el('img');i.style.cssText='width:100%;border-radius:8px;margin-top:6px';body.append(i);
+    blobUrl('/modules/'+q(m.id)+'/snapshot').then(u=>i.src=u).catch(()=>body.append(el('div','sub','No picture')))}
+  if(t.state)body.append(el('div','sub','State: '+t.state));
+  for(const v of t.values||[])body.append(el('div',null,v.label+': '+v.value+(v.unit?' '+v.unit:'')));
+  for(const e of t.entities||[]){const r=el('div','row');r.append(el('div','t',e.name),el('span','sub',e.state+(e.unit?' '+e.unit:'')));
+    if(e.can&&can('actions'))r.append(btn(e.can==='run'?'Run':'Switch',async()=>{if(await jsend('POST','/modules/'+q(m.id)+'/ha',{entity:e.id,op:e.can==='run'?'run':'toggle'})){c.textContent='';c.append(el('b',null,m.name));fillTile(c,m)}}));
+    body.append(r)}
+  if(can('actions')&&(t.actions||[]).length){const w=el('div','btns');w.style.marginTop='8px';
+    t.actions.forEach((a,n)=>w.append(btn(a,async()=>{if(await jsend('POST','/modules/'+q(m.id)+'/action/'+n))toast(a+': done')})));body.append(w)}}
+
+// ---- receive links (R6)
+async function loadReceive(){
+  const j=await jget('/cloud/shares'),w=await jget('/cloud/receive/waiting');if(!j)return;
+  const L=$('#rlinks');L.textContent='';const drops=j.shares.filter(x=>x.kind==='drop');
+  if(!drops.length)L.append(el('div','empty','No receive links yet.'));
+  for(const x of drops){const r=el('div','row');
+    r.append(el('div','t','\u{1F4E5} /'+x.path+(x.password?' \u{1F512}':'')),el('span','sub',x.live?(x.max?x.downloads+'/'+x.max+' files':x.downloads+' files'):'ended'),
+      btn('Copy',()=>navigator.clipboard.writeText(x.url).then(()=>toast('Link copied'))),
+      btn('Remove',async()=>{if(await jsend('DELETE','/cloud/shares/'+q(x.token)))loadReceive()},'bad'));L.append(r)}
+  const W=$('#rwait');W.textContent='';W.hidden=!(w&&w.waiting.length);
+  if(w&&w.waiting.length){W.append(el('b',null,'Waiting for a manager\u2019s OK'));
+    for(const f of w.waiting)W.append(el('div','sub',f.name+' \u00b7 '+f.label+' \u00b7 '+size(f.size)+(f.scanned?'':' \u00b7 not virus-scanned')))}}
+$('#newrecv').onclick=()=>{const days=el('input');days.type='number';days.value=0;days.min=0;days.max=30;
+  const folder=el('input');folder.value='Received';const pw=el('input');pw.placeholder='Password (optional)';
+  const mx=el('input');mx.type='number';mx.placeholder='Pause after this many files (optional)';
+  const mm=el('input');mm.type='number';mm.placeholder='Pause after this many MB (optional)';
+  const mk=(t,i)=>{const d=el('div');d.append(el('div','sub',t),i);return d};
+  sheet('New receive link',[mk('Days it works (1-30, 0 = never expires)',days),mk('Save into folder',folder),mk('Password',pw),mk('Pause after files (a manager unlocks it)',mx),mk('Pause after MB (1 GB = 1024)',mm),
+    btn('Make link',async()=>{const j=await jsend('POST','/cloud/receive',{days:+days.value||0,folder:folder.value.trim()||'Received',
+      password:pw.value,max_files:+mx.value||0,max_mb:+mm.value||0});if(!j)return;hide();
+      sheet('Receive link',[el('p',null,j.url||j.warning||''),btn('Copy',()=>{navigator.clipboard.writeText(j.url).then(()=>toast('Copied'))})]);loadReceive()},'pri')])};
+
+// ---- send (an Uploader account)
+$('#supl').onchange=async e=>{const out=$('#sres');
+  for(const f of e.target.files){const row=el('div',null,f.name+': sending\u2026');out.prepend(row);
+    try{const r=await fetch('/ui/api/upload?name='+q(f.name),{method:'PUT',headers:{'Authorization':'Bearer '+HLS},body:f});
+      if(r.status===401)return signedOut();let j={};try{j=await r.json()}catch(_){}
+      row.textContent=f.name+': '+(r.ok?(j.state==='held'?'received - waiting for approval':'sent'):(j.detail||'failed'));
+      if(!r.ok)row.className='e'}catch(_){row.textContent=f.name+': failed'}}
+  e.target.value=''};
+
+// ---- shell
+const LOAD={files:loadFiles,photos:()=>loadPhotos(),albums:loadAlbums,tiles:loadTiles,receive:loadReceive};
+function show(v){document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('sel',x.dataset.v===v));
+  document.querySelectorAll('.view').forEach(x=>x.classList.toggle('sel',x.id===v));if(LOAD[v])LOAD[v]()}
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>show(b.dataset.v));
+$('#logout').onclick=async()=>{try{await fetch('/ui/logout',{method:'POST',headers:{'Authorization':'Bearer '+HLS}})}catch(_){}signedOut()};
+(async()=>{try{const r=await fetch('/ui/caps',{headers:{'Authorization':'Bearer '+HLS}});if(r.status===401)return signedOut();ME=await r.json()}catch(_){}
+  if(ME.mine)ME={name:ME.name,account:ME.mine.account,perms:ME.mine.perms};  // the manager's own cloud
+  if(!ME.account)return location.replace('/ui/app');  // the PC password's session has the full app
+  $('#srv').textContent=ME.name||'Homelab';document.title=(ME.name||'Homelab')+' · '+ME.account;$('#who').textContent=ME.account;
+  $('#mediaa').hidden=!(can('stream')||can('books'));
+  $('#chata').hidden=!(can('ai')||can('ai_full'));
+  $('#screena').hidden=!(can('screen')||can('vm')||can('browser'));
+  $('#cama').hidden=!can('camera');
+  $('#notea').hidden=!can('notes');
+  $('#sanda').hidden=!can('sandbox');
+  const tabs=[...document.querySelectorAll('.tab')].filter(b=>{const ok=can(b.dataset.p);b.hidden=!ok;return ok});
+  show(tabs.length?tabs[0].dataset.v:'none')})();
+</script>
+</body></html>

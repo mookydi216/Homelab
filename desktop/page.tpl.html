@@ -1,0 +1,317 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Homelab Desktop</title>
+<link rel="stylesheet" href="/static/leaflet.css">
+<script src="/static/leaflet.js"></script>
+<style>
+:root{--bg:#121417;--surf:#1b1e23;--surf2:#2a2f36;--line:#2c3138;--text:#eceef1;--mute:#98a0aa;--a1:#4c8dff;--a2:#7aa7ff;
+  --good:#3ecf8e;--warn:#f5a524;--bad:#f0605d}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:14px/1.5 system-ui,Segoe UI,Roboto,sans-serif;display:flex;flex-direction:column}
+header{display:flex;align-items:center;gap:12px;padding:10px 18px;border-bottom:1px solid var(--line);background:var(--surf);position:sticky;top:0;z-index:5}
+header .t{font-weight:600;font-size:16px}header small{color:var(--a1);letter-spacing:.14em;font-size:10px;display:block}
+select,input,textarea{background:var(--surf2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit}
+.tabs{display:flex;gap:4px;background:var(--surf2);border-radius:10px;padding:3px}
+.tab{padding:6px 14px;border-radius:8px;cursor:pointer;color:var(--mute);border:0;background:none;font:inherit}
+.tab.sel{background:var(--surf);color:var(--text)}
+.spacer{flex:1}
+main{flex:1;overflow:auto;padding:18px;max-width:1200px;width:100%;margin:0 auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px}
+.card{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:14px 16px;position:relative}
+.card h3{margin:0 0 8px;font-size:12px;letter-spacing:.14em;color:var(--mute);font-weight:600;text-transform:uppercase}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button{background:var(--surf2);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:7px 14px;cursor:pointer;font:inherit}
+button.p{background:var(--a1);border-color:var(--a1);color:var(--bg);font-weight:600}
+button.bad{color:var(--bad);border-color:var(--bad);background:transparent}
+button:disabled{opacity:.5;cursor:default}
+.m{margin:8px 0}.m .top{display:flex;justify-content:space-between;font-size:12.5px}
+.m .top span:last-child{font-family:Consolas,monospace}
+.segs{display:flex;gap:2px;margin-top:3px}.segs i{flex:1;height:8px;background:var(--surf2);border-radius:2px}
+.dim{color:var(--mute);font-size:12.5px}.mono{font-family:Consolas,"Cascadia Mono",monospace}
+.tag{font-size:10.5px;letter-spacing:.14em;padding:2px 8px;border:1px solid currentColor;border-radius:20px}
+.ok{color:var(--good)}.warn{color:var(--warn)}.err{color:var(--bad)}
+.alert{border-left:3px solid var(--warn);padding:6px 10px;background:var(--surf2);border-radius:6px;margin:6px 0}
+.alert.acc{border-color:var(--a1)}
+table{width:100%;border-collapse:collapse}td{padding:6px 4px;border-bottom:1px solid var(--line)}
+#map{height:460px;border-radius:12px;border:1px solid var(--line)}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:4px}
+.thumbs div{aspect-ratio:1;background:var(--surf2) center/cover;border-radius:6px;cursor:pointer;display:grid;place-items:center;color:var(--mute)}
+.drop{border:2px dashed var(--line);border-radius:12px;padding:16px;text-align:center;color:var(--mute)}
+.drop.on{border-color:var(--a1);color:var(--a1)}
+.thumbs div.pick{outline:3px solid var(--a1);outline-offset:-3px}
+.thumbs div .ck{position:absolute;top:6px;left:6px;width:20px;height:20px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.35);display:grid;place-items:center;font-size:12px;color:#fff}
+.thumbs div.pick .ck{background:var(--a1);border-color:var(--a1)}
+.thumbs div{position:relative}
+.selbar{position:sticky;top:0;z-index:4;background:var(--surf);padding:8px 0;margin-bottom:6px;border-bottom:1px solid var(--line)}
+#banner{display:none;align-items:center;gap:10px;padding:8px 18px;background:var(--surf2);border-bottom:1px solid var(--line)}
+#banner.on{display:flex}
+.badge{font-size:10.5px;letter-spacing:.1em;padding:1px 8px;border-radius:20px;background:var(--a1);color:var(--bg);font-weight:600;margin-left:6px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px}
+.tile{background:var(--surf2);border-radius:10px;padding:10px 12px}
+.tile b{display:block;margin-bottom:4px}.tile img{width:100%;border-radius:6px;display:block;margin:4px 0}
+.tile .v{display:flex;justify-content:space-between;font-size:12.5px}.tile .v span:last-child{font-family:Consolas,monospace}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--surf2);border:1px solid var(--line);padding:8px 16px;border-radius:20px;display:none;z-index:1000}
+#view{position:fixed;inset:0;background:rgba(0,0,0,.9);display:none;align-items:center;justify-content:center;z-index:900;flex-direction:column;gap:10px}
+#view img{max-width:92vw;max-height:82vh}
+.t-forest .leaflet-tile-pane{filter:saturate(.85) brightness(.82) contrast(1.05)}
+.t-sand .leaflet-tile-pane{filter:sepia(.35) saturate(.8)}
+.t-tactical .leaflet-tile-pane{filter:grayscale(1) sepia(1) hue-rotate(40deg) saturate(1.6) brightness(.55) contrast(1.3)}
+.t-hightech .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.85) saturate(.8) contrast(1.1)}
+</style></head>
+<body>
+<header>
+  <div><small>HOMELAB // DESKTOP</small><span class="t" id="title">Homelab</span></div>
+  <select id="srv"></select>
+  <span id="link" class="dim"></span>
+  <div class="spacer"></div>
+  <div class="tabs" id="tabs"></div>
+</header>
+<div id="banner"></div>
+<main id="main"></main>
+<div id="toast"></div>
+<div id="view"><img id="vimg"><div class="row" id="vbar"></div></div>
+<script>
+const K="__KEY__";let S=null,SID=null,TAB="status",OV=null,MAP=null,MK=null,PATH="",GAL=[];
+const $=s=>document.querySelector(s),esc=s=>String(s??"").replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(t,ms=2600){const e=$("#toast");e.textContent=t;e.style.display="block";clearTimeout(e._t);e._t=setTimeout(()=>e.style.display="none",ms)}
+async function api(p,b){const r=await fetch(p+(p.includes("?")?"&":"?")+"k="+K,b===undefined?{}:{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.error||("error "+r.status));return j}
+const x=(m,p,b,auth,t)=>api("/api/x",{srv:SID,m,p,b,auth:!!auth,t});
+function seg(p){const n=Math.round(Math.min(100,Math.max(0,p))/5),c=p>=90?"var(--bad)":p>=75?"var(--warn)":"var(--good)";
+  return '<div class="segs">'+Array.from({length:20},(_,i)=>'<i style="'+(i<n?"background:"+c:"")+'"></i>').join("")+"</div>"}
+const meter=(l,p,d)=>`<div class="m"><div class="top"><span>${l}</span><span>${d??p+"%"}</span></div>${seg(p)}</div>`;
+const up=s=>{s=+s||0;const d=Math.floor(s/86400),h=Math.floor(s%86400/3600);return d?`${d}d ${h}h`:`${h}h ${Math.floor(s%3600/60)}m`};
+const size=b=>b>1e9?(b/1e9).toFixed(1)+" GB":b>1e6?(b/1e6).toFixed(1)+" MB":Math.round(b/1e3)+" KB";
+
+async function state(){S=await api("/api/state");const sel=$("#srv");
+  sel.innerHTML=S.servers.map(s=>`<option value="${s.id}">${esc(s.name)}</option>`).join("")+'<option value="">＋ Add a server…</option>';
+  if(!S.servers.length){SID=null}else if(!SID||!S.servers.find(s=>s.id==SID))SID=S.servers.find(s=>s.id==S.main)?S.main:S.servers[0].id;sel.value=SID||"";
+  banner();
+  const tabs=SID?[["status","Status"],["locate","Find watch"],["cloud","Cloud"],["gallery","Gallery"],["vault","Passwords"],["pc","This PC"],["servers","Servers"]]:[["servers","Servers"]];
+  if(!SID)TAB="servers";$("#tabs").innerHTML=tabs.map(([k,l])=>`<button class="tab ${k==TAB?"sel":""}" data-t="${k}">${l}</button>`).join("")}
+// desktop app updates (fetched from the server; checked by itself after the first approval)
+function banner(){const u=S.update||{},b=$("#banner");let h="";
+  if(u.state=="available")h=`<span>A newer desktop app is on your server (${u.files} file${u.files==1?"":"s"}).</span><button class="p" onclick="upd()">Update now</button>`;
+  else if(u.state=="applied")h=`<span class="ok">Updated.</span><span class="dim">The new version starts after a restart.</span><button class="p" onclick="rst()">Restart now</button>`;
+  else if(u.state=="failed")h=`<span class="err">Update failed: ${esc(u.error||"")}</span><button onclick="upd()">Try again</button>`;
+  b.innerHTML=h;b.classList.toggle("on",!!h)}
+async function upd(){const sid=SID||S.main;if(!sid)return;$("#banner").innerHTML='<span class="dim">Updating…</span>';
+  try{const r=await api("/api/update",{srv:sid,apply:true});S.update=r;banner();if(r.state=="current")toast("Already up to date")}catch(e){toast(e.message)}}
+async function chk(){try{const r=await api("/api/update",{srv:SID||S.main,apply:false});S.update=r;banner();toast(r.state=="current"?"The desktop app is up to date":r.state=="available"?"An update is available":"Couldn't check: "+(r.error||""))}catch(e){toast(e.message)}}
+async function rst(){try{await api("/api/restart",{});document.body.innerHTML='<div style="margin:60px auto;text-align:center" class="dim">Restarting — a new window opens in a moment. You can close this one.</div>'}catch(e){toast(e.message)}}
+$("#srv").onchange=e=>{if(!e.target.value){TAB="servers";SID=null}else SID=e.target.value;render()};
+$("#tabs").onclick=e=>{const t=e.target.dataset.t;if(t){TAB=t;render()}};
+async function render(){await state();if(MAP&&TAB!="locate"){MAP.remove();MAP=null;MK=null}
+  ({status:rStatus,locate:rLocate,cloud:rCloud,gallery:rGallery,vault:rVault,pc:rPC,servers:rServers})[TAB]()}
+
+// ---------------------------------------------------------------- status
+async function rStatus(){const m=$("#main");m.innerHTML='<div class="dim">Loading…</div>';
+  try{OV=await x("GET","/v1/sync?e=&s=0&q=0&wait=0",null,false,20);$("#link").innerHTML='<span class="ok">● connected</span>'}
+  catch(e){$("#link").innerHTML='<span class="err">● '+esc(e.message)+"</span>";m.innerHTML=`<div class="card"><h3>Offline</h3>${esc(e.message)}<div class="row" style="margin-top:10px"><button class="p" onclick="pc('wake')">⏻ Wake this PC</button></div></div>`;return}
+  const h=OV.h||{},al=OV.al||[],acc=al.filter(a=>String(a.id).startsWith("access:")),oth=al.filter(a=>!String(a.id).startsWith("access:"));
+  const disks=(h.disks||[]).map(d=>meter("Disk "+esc(d.m),d.p)).join("");
+  m.innerHTML=`<div class="grid">
+   <div class="card"><h3>${esc(OV.n||"Server")} <span class="tag ok" style="float:right">● ONLINE</span></h3>
+    <div class="dim mono">up ${up(h.up)}${h.temp!=null?" · "+h.temp+"°C":""}</div>${meter("CPU",h.cpu||0)}${meter("Memory",h.mem||0)}${disks}</div>
+   <div class="card"><h3>Needs you</h3>${acc.map(a=>`<div class="alert acc">${esc(a.x)}<div class="dim" style="margin-top:4px">Approve or deny on your phone/watch.</div></div>`).join("")}
+    ${oth.map(a=>`<div class="alert">${esc(a.x)}</div>`).join("")}${!al.length?'<div class="dim">Nothing — all quiet.</div>':""}</div>
+   <div class="card"><h3>Power &amp; actions</h3><div class="row"><button onclick="pw('sleep')">Sleep</button><button onclick="pw('restart')">Restart</button><button class="bad" onclick="pw('shutdown')">Shut down</button></div>
+    <div class="row" style="margin-top:10px">${(OV.act||[]).map(a=>`<button onclick="act('${esc(a.id)}','${esc(a.n)}',${a.confirm?1:0})">${esc(a.n)}</button>`).join("")||'<span class="dim">No custom actions in config.toml.</span>'}</div></div>
+   <div class="card"><h3>Containers (${(OV.k||[]).length})</h3><table>${(OV.k||[]).map(c=>`<tr><td>${esc(c.n)}</td><td class="${c.st=="running"?"ok":"err"}">${esc(c.s||c.st)}</td></tr>`).join("")||'<tr><td class="dim">None</td></tr>'}</table></div>
+  </div><div class="card" id="mods" style="margin-top:14px;${MH.sid==SID&&MH.h?"":"display:none"}"><h3>Modules</h3><div class="tiles" id="mt">${MH.sid==SID?MH.h:""}</div></div>`;
+  mods();
+  clearTimeout(rStatus._t);rStatus._t=setTimeout(()=>{if(TAB=="status")rStatus()},10000)}
+// module tiles (weather, camera, alarm, links…) — the server fetches them; we never see their URLs
+let MH={sid:null,h:""};
+async function mods(){const sid=SID,au=!!S.sessions[SID];let l;
+  try{l=(await x("GET","/v1/modules",null,au)).modules||[]}catch(e){return}
+  l=l.filter(m=>m.enabled!==false);const box=$("#mods");if(!box||sid!=SID||!l.length)return;box.style.display="";
+  const ts=await Promise.all(l.map(m=>m.kind=="link"||m.kind=="camera"?Promise.resolve({...m,image:m.kind=="camera",link:m.link||(m.kind=="link"&&m.config?m.config.url:"")}):x("GET","/v1/modules/"+encodeURIComponent(m.id),null,au).catch(e=>({...m,err:e.message}))));
+  const mt=$("#mt");if(!mt||sid!=SID)return;
+  MH={sid,h:ts.map(t=>`<div class="tile"><b>${esc(t.name)}${t.state?` <span class="tag ${/arm|trig|alarm/i.test(t.state)?"warn":"ok"}">${esc(t.state)}</span>`:""}</b>
+   ${t.err?`<div class="err dim">${esc(t.err)}</div>`:""}
+   ${t.image?`<img alt="" src="/api/raw?k=${K}&srv=${SID}&p=${encodeURIComponent("/v1/modules/"+encodeURIComponent(t.id)+"/snapshot")}&_=${Date.now()}">`:""}
+   ${(t.values||[]).map(v=>`<div class="v"><span>${esc(v.label)}</span><span>${esc(v.value)}${v.unit?" "+esc(v.unit):""}</span></div>`).join("")}
+   <div class="row" style="margin-top:6px">${t.link?`<button onclick="api('/api/open',{url:${esc(JSON.stringify(t.link))}})">Open</button>`:""}
+    ${(t.actions||[]).map((a,i)=>`<button onclick="mact('${esc(t.id)}',${i},'${esc(typeof a=="string"?a:a.name)}')">${esc(typeof a=="string"?a:a.name)}</button>`).join("")}</div></div>`).join("")};mt.innerHTML=MH.h}
+async function mact(id,n,name){if(!confirm("Press “"+name+"”?"))return;try{await x("POST","/v1/modules/"+encodeURIComponent(id)+"/action/"+n,{},!!S.sessions[SID]);toast("Done: "+name);mods()}catch(e){toast(e.message)}}
+async function pw(v){if(!confirm(v[0].toUpperCase()+v.slice(1)+" this PC?"))return;try{await x("POST","/v1/power/"+v,{});toast("Sent")}catch(e){toast(e.message)}}
+async function act(id,n,c){if(c&&!confirm("Run “"+n+"”?"))return;try{await x("POST","/v1/actions/"+id,{});toast("Started "+n)}catch(e){toast(e.message)}}
+
+// ---------------------------------------------------------------- find watch
+async function rLocate(){const m=$("#main");
+  if(!MAP){m.innerHTML=`<div class="grid" style="grid-template-columns:2fr 1fr"><div id="map"></div><div class="card" id="wl"><h3>Watch</h3><div class="dim">Loading…</div></div></div>`;
+    document.body.classList.forEach(c=>c.startsWith("t-")&&document.body.classList.remove(c));document.body.classList.add("t-"+(document.documentElement.dataset.look||"basic"));
+    MAP=L.map("map").setView([20,0],2);L.tileLayer("https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",{subdomains:"abc",maxNativeZoom:17,maxZoom:19,
+      attribution:"© OpenStreetMap · SRTM · © OpenTopoMap (CC-BY-SA)"}).addTo(MAP)}
+  try{const r=await x("GET","/v1/locator?name="+encodeURIComponent(S.host+" (desktop)")),w=r.watch;const box=$("#wl");
+    if(!w){box.innerHTML='<h3>Watch</h3><div class="dim">No watch is sharing yet. On the watch: Find my watch → Share location.</div>';return}
+    const asking=r.locate_pending;
+    box.innerHTML=`<h3>${esc(w.name)}</h3><div class="mono">${w.lat!=null?w.lat.toFixed(5)+", "+w.lon.toFixed(5):"no fix yet"}</div>
+     <div class="dim">±${Math.round(w.acc||0)} m · fix ${w.fix_age??"?"} s ago · battery ${w.batt??"?"}%${w.chg?" ⚡":""}${w.stale?' · <span class="warn">stale</span>':""}</div>
+     <div class="row" style="margin-top:10px"><button class="p" ${asking?"disabled":""} onclick="loc()">${asking?"Asking the watch…":"📍 Locate now"}</button>
+     <button ${r.boost>0?"disabled":""} onclick="boost()">${r.boost>0?"Following…":"⚡ Follow 2 min"}</button>
+     <button onclick="sil(${!r.settings?.silenced})">${r.settings?.silenced?"▶ Resume":"⏸ Silence"}</button></div>
+     ${w.lat!=null?`<div class="row" style="margin-top:8px"><button onclick="api('/api/open',{url:'https://maps.google.com/?q=${w.lat},${w.lon}'})">Open in Google Maps</button></div>`:""}`;
+    if(w.lat!=null){const ll=[w.lat,w.lon];if(!MK){MK=L.circleMarker(ll,{radius:9,color:"#fff",weight:2,fillColor:getComputedStyle(document.documentElement).getPropertyValue("--a1")||"#4c8dff",fillOpacity:1}).addTo(MAP);MAP.setView(ll,15)}else MK.setLatLng(ll)}
+    clearTimeout(rLocate._t);rLocate._t=setTimeout(()=>{if(TAB=="locate")rLocate()},asking||r.boost>0?4000:15000)}catch(e){toast(e.message)}}
+async function loc(){try{await x("POST","/v1/locator/locate",{});toast("Asked the watch for a fresh fix");rLocate()}catch(e){toast(e.message)}}
+async function boost(){try{await x("POST","/v1/locator/boost",{seconds:120});rLocate()}catch(e){toast(e.message)}}
+async function sil(on){try{await x("POST","/v1/locator/settings",{silenced:on});rLocate()}catch(e){toast(e.message)}}
+
+// ---------------------------------------------------------------- cloud
+function loginForm(){return `<div class="card" style="max-width:420px"><h3>Sign in to a profile</h3>
+  <div class="dim">Your password never leaves this PC (challenge-response).</div>
+  <div class="row" style="margin-top:10px"><input id="pn" placeholder="Profile name"><input id="pp" type="password" placeholder="Password"><button class="p" onclick="login()">Sign in</button></div></div>`}
+async function login(){try{await api("/api/login",{srv:SID,name:$("#pn").value.trim(),password:$("#pp").value});render()}catch(e){toast(e.message)}}
+const sess=()=>S.sessions[SID]||(S.servers.find(s=>s.id==SID)||{}).sync&&{name:"(sync key)"};
+async function rCloud(){const m=$("#main");if(!S.sessions[SID]){m.innerHTML=loginForm();return}
+  let d;try{d=await x("GET","/v1/cloud/list?path="+encodeURIComponent(PATH),null,true)}catch(e){m.innerHTML=`<div class="card err">${esc(e.message)}</div>`;return}
+  m.innerHTML=`<div class="card"><h3>☁ ${esc(S.sessions[SID].name)} · /${esc(PATH)} <span class="dim" style="float:right">${size(d.used||0)}${d.quota?" of "+size(d.quota):""}</span></h3>
+   <div class="row">${PATH?'<button onclick="cd(\'..\')">⬆ Up</button>':""}<button onclick="mk()">New folder</button><button onclick="api('/api/logout',{srv:SID}).then(render)">Sign out</button></div>
+   <div class="drop" id="drop" style="margin:10px 0">Drop files here to upload (any size — resumable)</div>
+   <table>${(d.entries||[]).map(e=>{const p=(PATH?PATH+"/":"")+e.name;return `<tr><td>${e.dir?"📁":"📄"} ${e.dir?`<a href="#" onclick="cd('${esc(p)}');return false">${esc(e.name)}</a>`:esc(e.name)}</td>
+     <td class="dim">${e.dir?"":size(e.size)}</td><td style="text-align:right">${e.dir?"":`<button onclick="dl('${esc(p)}','${esc(e.name)}')">Download</button>`} <button class="bad" onclick="del('${esc(p)}')">Delete</button></td></tr>`}).join("")}</table></div>`;
+  const dr=$("#drop");dr.ondragover=e=>{e.preventDefault();dr.classList.add("on")};dr.ondragleave=()=>dr.classList.remove("on");
+  dr.ondrop=async e=>{e.preventDefault();dr.classList.remove("on");for(const f of e.dataTransfer.files){dr.textContent="Uploading "+f.name+"…";
+    const r=await fetch(`/api/upload?k=${K}&srv=${SID}&path=${encodeURIComponent((PATH?PATH+"/":"")+f.name)}`,{method:"POST",body:f});
+    if(!r.ok)toast((await r.json().catch(()=>({}))).error||"upload failed")}rCloud()}}
+function cd(p){PATH=p==".."?PATH.split("/").slice(0,-1).join("/"):p;rCloud()}
+async function mk(){const n=prompt("Folder name");if(n)try{await x("POST","/v1/cloud/mkdir",{path:(PATH?PATH+"/":"")+n},true);rCloud()}catch(e){toast(e.message)}}
+async function del(p){if(confirm("Delete "+p+"? (kept in the cloud's trash)"))try{await x("DELETE","/v1/cloud?path="+encodeURIComponent(p),null,true);rCloud()}catch(e){toast(e.message)}}
+function dl(p,n){location.href=`/api/raw?k=${K}&srv=${SID}&dl=1&name=${encodeURIComponent(n)}&p=${encodeURIComponent("/v1/cloud/read?path="+encodeURIComponent(p))}`}
+
+// ---------------------------------------------------------------- gallery
+async function rGallery(){const m=$("#main");if(!sess()){m.innerHTML=loginForm();return}
+  let d;try{d=await x("GET","/v1/media/library?offset=0&limit=600",null,true)}catch(e){m.innerHTML=`<div class="card err">${esc(e.message)}</div>`;return}
+  GAL=d.items||[];SEL=SEL?new Set([...SEL].filter(p=>GAL.some(it=>it.p==p))):null;
+  m.innerHTML=`<div class="card"><h3>Gallery · ${d.total} items</h3><div class="selbar" id="sb"></div><div class="thumbs">${GAL.map((it,i)=>`<div data-i="${i}" ${it.kind=="image"?`style="background-image:url('${th(it.p,320)}')"`:""}>${it.kind=="video"?"▶":""}</div>`).join("")}</div></div>`;
+  m.querySelector(".thumbs").onclick=e=>{const t=e.target.closest("[data-i]");if(!t)return;const i=+t.dataset.i;
+    if(SEL){const p=GAL[i].p;SEL.has(p)?SEL.delete(p):SEL.add(p);selDraw()}else view(i)};selDraw()}
+// multi-select: download / convert / stack / delete several photos at once
+let SEL=null;
+function selMode(on){SEL=on?new Set():null;selDraw()}
+function selDraw(){const sb=$("#sb");if(!sb)return;
+  document.querySelectorAll(".thumbs [data-i]").forEach(d=>{const p=GAL[+d.dataset.i].p,on=!!SEL&&SEL.has(p);d.classList.toggle("pick",on);
+    let c=d.querySelector(".ck");if(SEL&&!c){c=document.createElement("span");c.className="ck";d.appendChild(c)}else if(!SEL&&c)c.remove();if(c)c.textContent=on?"✓":""});
+  if(!SEL){sb.innerHTML='<div class="row"><button onclick="selMode(1)">☑ Select</button><span class="dim">Pick several photos to download, convert, stack or delete.</span></div>';return}
+  const n=SEL.size,imgs=[...SEL].filter(p=>(GAL.find(it=>it.p==p)||{}).kind=="image").length;
+  sb.innerHTML=`<div class="row"><b>${n} selected</b><button onclick="selAll()">All</button><button onclick="selMode(0)">Cancel</button><span class="spacer"></span>
+   <button ${n?"":"disabled"} onclick="selDl()">⬇ Download</button>
+   <select id="cf"><option value="jpeg">JPEG</option><option value="png">PNG</option><option value="webp">WebP</option></select><button ${imgs?"":"disabled"} onclick="selConv()">Convert</button>
+   <select id="sm"><option value="median">Median (removes passers-by)</option><option value="mean">Mean (less noise)</option><option value="lighten">Lighten (star trails)</option><option value="darken">Darken</option></select>
+   <label class="dim"><input type="checkbox" id="sa" checked> align</label><button ${imgs>=2?"":"disabled"} onclick="selStack()">Stack</button>
+   <button class="bad" ${n?"":"disabled"} onclick="selDel()">Delete</button></div>`}
+function selAll(){SEL=new Set(GAL.map(it=>it.p));selDraw()}
+async function selDl(){const l=[...SEL];toast("Downloading "+l.length+" file"+(l.length==1?"":"s")+"…");
+  for(const p of l){const f=document.createElement("iframe");f.style.display="none";
+    f.src=`/api/raw?k=${K}&srv=${SID}&dl=1&name=${encodeURIComponent(p.split("/").pop())}&p=${encodeURIComponent("/v1/cloud/read?path="+encodeURIComponent(p))}`;
+    document.body.appendChild(f);setTimeout(()=>f.remove(),120000);await new Promise(r=>setTimeout(r,700))}}
+const selImgs=()=>[...SEL].filter(p=>(GAL.find(it=>it.p==p)||{}).kind=="image");
+async function selConv(){const l=selImgs(),f=$("#cf").value;toast("Converting "+l.length+" to "+f.toUpperCase()+"…",60000);
+  try{const r=await x("POST","/v1/media/convert",{paths:l,format:f},true,600);toast(`Saved ${r.done.length} new file${r.done.length==1?"":"s"}${r.failed.length?" · "+r.failed.length+" failed":""}`,5000);selMode(0);rGallery()}catch(e){toast(e.message,5000)}}
+async function selStack(){const l=selImgs();if(l.length>32)return toast("Stack at most 32 photos");toast("Stacking "+l.length+" photos — this can take a minute…",120000);
+  try{const r=await x("POST","/v1/media/stack",{paths:l,mode:$("#sm").value,align:$("#sa").checked},true,600);toast("Saved "+r.dst,6000);selMode(0);rGallery()}catch(e){toast(e.message,5000)}}
+async function selDel(){const l=[...SEL];if(!confirm("Delete "+l.length+" file"+(l.length==1?"":"s")+"? (kept in the cloud's trash)"))return;let bad=0;
+  for(const p of l)try{await x("DELETE","/v1/cloud?path="+encodeURIComponent(p),null,true)}catch(e){bad++}
+  toast(bad?bad+" couldn't be deleted":"Deleted "+l.length);selMode(0);rGallery()}
+const th=(p,s)=>`/api/raw?k=${K}&srv=${SID}&p=${encodeURIComponent("/v1/media/thumb?path="+encodeURIComponent(p)+"&size="+s)}`;
+function view(i){const it=GAL[i],v=$("#view");$("#vimg").src=it.kind=="image"?th(it.p,1024):"";v.style.display="flex";
+  $("#vbar").innerHTML=`<span class="dim">${esc(it.p)} · ${size(it.size)}</span><button onclick="dl('${esc(it.p)}','${esc(it.p.split("/").pop())}')">Download original</button>
+   ${it.kind=="image"?`<button onclick="rot('${esc(it.p)}')">⟳ Rotate (saves a copy)</button>`:""}<button onclick="$('#view').style.display='none'">Close</button>`}
+async function rot(p){try{const r=await x("POST","/v1/media/edit",{path:p,ops:{rotate:90}},true);toast("Saved "+r.dst);$("#view").style.display="none";rGallery()}catch(e){toast(e.message)}}
+
+// ---------------------------------------------------------------- passwords (opened on this computer, the server only keeps the sealed file)
+let VQ="",VR=[];const va=(w,b)=>api("/api/vault/"+w,{srv:SID,...b});
+async function rVault(){const m=$("#main");clearTimeout(rVault._t);let d;try{d=await va("list")}catch(e){m.innerHTML=`<div class="card err">${esc(e.message)}</div>`;return}
+  if(d.locked){m.innerHTML=`<form class="card" style="max-width:460px" id="vf"><h3>Passwords</h3><div class="dim">The same vault as on your phone. It is opened on this computer; the server never sees the passphrase.</div>
+    <div class="row" style="margin-top:10px"><input id="vp" type="password" placeholder="Vault passphrase" style="flex:1"><button class="p">Unlock</button></div></form>`;
+    $("#vf").onsubmit=async e=>{e.preventDefault();const b=e.target.querySelector("button");b.disabled=true;b.textContent="Opening…";try{await va("unlock",{pass:$("#vp").value});rVault()}catch(x){toast(x.message,5000);b.disabled=false;b.textContent="Unlock";$("#vp").select()}};$("#vp").focus();return}
+  VR=d.rows;m.innerHTML=`<div class="card"><h3>Passwords · ${VR.length}</h3><div class="row"><input id="vq" placeholder="Search" value="${esc(VQ)}" style="flex:1"><button class="p" onclick="vEdit()">Add</button><button onclick="va('lock').then(rVault)">Lock</button></div><table id="vl" style="margin-top:8px"></table></div>
+   <div class="card" style="margin-top:14px"><h3>In your browser</h3><div class="dim">${d.addons?d.addons+" browser"+(d.addons==1?" is":"s are")+" connected. Logins are offered when you click into a login field.":"Connect Chrome, Edge or Firefox once, then your logins are offered on websites."}</div>
+   <div class="row" style="margin-top:8px"><button onclick="vConnect()">Connect a browser</button>${d.addons?'<button class="bad" onclick="vOff()">Disconnect all</button>':""}</div><div id="vc" style="margin-top:8px"></div></div>`;
+  $("#vq").oninput=e=>{VQ=e.target.value;vDraw()};vDraw();rVault._t=setTimeout(()=>{if(TAB=="vault"&&!$("#vd"))rVault()},310000)}
+function vDraw(){const q=VQ.toLowerCase(),l=VR.filter(r=>(r.title+" "+r.user+" "+r.domain).toLowerCase().includes(q)).sort((a,b)=>a.title.localeCompare(b.title));
+  $("#vl").innerHTML=l.map(r=>`<tr><td><b>${esc(r.title)}</b><div class="dim">${esc(r.kind=="card"?"Card":r.kind=="note"?"Private note":[r.user,r.domain].filter(Boolean).join(" · "))}</div></td><td style="text-align:right">
+    ${r.kind=="login"?`<button data-v="user" data-id="${esc(r.id)}">Copy name</button> <button data-v="password" data-id="${esc(r.id)}">Copy password</button>`:""} ${r.code?`<button data-v="now" data-id="${esc(r.id)}">Copy code</button>`:""} <button data-v="open" data-id="${esc(r.id)}">Open</button></td></tr>`).join("")||'<tr><td class="dim">Nothing found.</td></tr>';
+  $("#vl").onclick=async e=>{const b=e.target.closest("[data-v]");if(!b)return;try{const r=await va("get",{id:b.dataset.id});if(r.locked)return rVault();
+    if(b.dataset.v=="open")return vEdit(r);const t=b.dataset.v=="user"?r.username:r[b.dataset.v];await vCopy(t)}catch(x){toast(x.message)}}}
+async function vCopy(t){await navigator.clipboard.writeText(t);toast("Copied. It is cleared in 30 seconds.");clearTimeout(vCopy._t);vCopy._t=setTimeout(async()=>{try{if(await navigator.clipboard.readText()!=t)return}catch(e){}navigator.clipboard.writeText("").catch(()=>{})},30000)}
+function vEdit(r){r=r||{kind:"login"};const F=r.kind=="card"?[["title","Name"],["cardNumber","Card number"],["cardExpiry","Valid until"],["cardCode","Security code"],["note","Note"]]:r.kind=="note"?[["title","Name"],["note","Note"]]:
+    [["title","Name"],["domain","Website"],["username","User name or email"],["password","Password"],["totpSecret","Setup key for codes (2FA)"],["note","Note"]],SEC=["password","cardNumber","cardCode","totpSecret"];
+  $("#main").innerHTML=`<div class="card" id="vd" style="max-width:560px"><h3>${r.id?esc(r.title):"New"}</h3>${r.id?"":`<div class="row" style="margin-bottom:8px"><select id="vk"><option value="login">Login</option><option value="card">Card</option><option value="note">Private note</option></select></div>`}
+   ${F.map(([k,l])=>`<label class="dim">${l}</label><div class="row" style="margin-bottom:8px">${k=="note"?`<textarea data-f="note" rows="4" style="flex:1">${esc(r[k])}</textarea>`:`<input data-f="${k}" autocomplete="off" type="${SEC.includes(k)?"password":"text"}" value="${esc(r[k])}" style="flex:1">`}${SEC.includes(k)?'<button data-eye>Show</button>':""}${k=="password"?'<button id="vm">New strong one</button>':""}</div>`).join("")}
+   <div class="row"><button class="p" id="vs">Save</button><button onclick="rVault()">Back</button><span class="spacer"></span>${r.id?'<button class="bad" id="vx">Delete</button>':""}</div></div>`;
+  const m=$("#vd");if($("#vk")){$("#vk").value=r.kind;$("#vk").onchange=e=>vEdit({kind:e.target.value})}
+  m.querySelectorAll("[data-eye]").forEach(b=>b.onclick=()=>{const i=b.parentNode.querySelector("input"),s=i.type=="password";i.type=s?"text":"password";b.textContent=s?"Hide":"Show"});
+  if($("#vm"))$("#vm").onclick=async()=>{const i=m.querySelector("[data-f=password]");i.value=(await va("make")).password;i.type="text"};
+  $("#vs").onclick=async()=>{const e={id:r.id,kind:r.kind||"login"};m.querySelectorAll("[data-f]").forEach(i=>e[i.dataset.f]=i.value);if(!e.title&&!e.domain)return toast("Give it a name.");
+    try{const s=await va("save",{entry:e});if(s.locked)toast("It locked itself meanwhile. Unlock and save again.",5000);else{toast("Saved");rVault()}}catch(x){toast(x.message,5000)}};
+  if($("#vx"))$("#vx").onclick=async()=>{if(confirm("Delete "+r.title+"? This cannot be undone."))try{await va("remove",{id:r.id});rVault()}catch(x){toast(x.message)}}}
+async function vConnect(){try{const r=await va("connect");$("#vc").innerHTML=`<div style="font:600 28px monospace;letter-spacing:6px">${esc(r.code)}</div><div class="dim">Type this code in the add-on within 3 minutes. Only the first time you also load the add-on:<br>
+   <b>Chrome, Edge:</b> open the Extensions page, turn on Developer mode, press Load unpacked and choose <span class="mono">${esc(r.folder)}</span><br>
+   <b>Firefox:</b> open about:debugging, This Firefox, Load Temporary Add-on, and choose manifest.json in that folder (Firefox forgets it when it closes, because it only keeps add-ons signed by Mozilla).</div>`}catch(e){toast(e.message)}}
+async function vOff(){if(confirm("Disconnect all browsers?"))try{await va("disconnect");rVault()}catch(e){toast(e.message)}}
+
+// ---------------------------------------------------------------- this PC
+async function rPC(){const m=$("#main"),s=S.servers.find(s=>s.id==SID),fs=S.folders.map((f,i)=>[f,i]).filter(([f])=>f.server==SID);
+  m.innerHTML=`<div class="grid">
+   <div class="card"><h3>Keep folders synced to your cloud</h3>
+    ${s.sync?'<div class="dim">This PC syncs as your profile (sync key).</div>':(S.sessions[SID]?'<button class="p" onclick="bind()">Use this PC for sync</button>':'<div class="dim">Sign in on the Cloud tab first, then come back.</div>')}
+    <table style="margin-top:8px">${fs.map(([f,i])=>`<tr><td><b>${esc(f.local)}</b><div class="dim">→ ${esc(f.remote)} · every ${f.every_min} min</div><div class="dim">${esc(f.busy||f.result||"never run")}</div></td>
+     <td style="text-align:right"><button onclick="frun(${i})">Sync now</button> <button class="bad" onclick="frm(${i})">Remove</button></td></tr>`).join("")}</table>
+    <div class="row" style="margin-top:10px"><input id="fl" placeholder="${S.os=="Windows"?"C:\\\\Users\\\\you\\\\Documents":"/home/you/Documents"}" style="flex:1">
+     <select id="fe"><option value="15">15 min</option><option value="60" selected>1 h</option><option value="360">6 h</option><option value="0">manual</option></select>
+     <button onclick="fadd()" ${s.sync?"":"disabled"}>Add folder</button></div></div>
+   <div class="card"><h3>SSH from this PC</h3><div class="dim">Registers this PC's own key (~/.ssh/id_ed25519) on the server, then opens a terminal. Needs a manager device.</div>
+    <div class="row" style="margin-top:10px"><button class="p" onclick="pc('ssh/setup')">Set up SSH</button><input id="su" placeholder="user on the server"><button onclick="sshopen()">Open terminal</button></div></div>
+   <div class="card"><h3>Wake &amp; play</h3><div class="row"><button onclick="pc('wake')">⏻ Wake ${esc(s.name)}</button><button onclick="pc('moonlight')">🎮 Moonlight</button>
+    ${s.url?`<button onclick="api('/api/open',{url:'${esc(s.url)}'})">Open web UI</button>`:""}</div><div class="dim" style="margin-top:6px">LAN ${esc(s.lan||"–")} · tunnel ${esc(s.url||"–")}</div></div>
+   <div class="card"><h3>Remote desktop</h3><div id="rd" class="dim">Checking what ${esc(s.name)} offers…</div></div>
+  </div>`;remote();clearTimeout(rPC._t);if(fs.some(([f])=>f.busy))rPC._t=setTimeout(()=>{if(TAB=="pc")rPC()},2000)}
+async function remote(){const sid=SID;let r;try{r=await api("/api/remote/info",{srv:sid})}catch(e){const b=$("#rd");if(b)b.innerHTML='<span class="err">'+esc(e.message)+"</span>";return}
+  const b=$("#rd");if(!b||sid!=SID)return;const h=r.have||{};
+  b.classList.remove("dim");b.innerHTML=`<div class="dim">See and control the server's screen from here.</div>
+   <table style="margin-top:6px">
+    <tr><td><b>RustDesk</b><div class="dim">${r.rustdesk_id?"ID <span class='mono'>"+esc(r.rustdesk_id)+"</span> · works from anywhere":"not running on the server"}${r.rustdesk_id&&!h.rustdesk?" · not installed here":""}</div></td>
+     <td style="text-align:right"><button class="p" ${r.rustdesk_id?"":"disabled"} onclick="rdo('rustdesk')">${h.rustdesk?"Connect":"Get RustDesk"}</button></td></tr>
+    <tr><td><b>Remote Desktop (RDP)</b><div class="dim">${r.rdp?"enabled · home network only":"off on the server"}${r.rdp&&!h.rdp?" · no RDP viewer here (install freerdp or remmina)":""}</div></td>
+     <td style="text-align:right"><button ${r.rdp&&h.rdp?"":"disabled"} onclick="rdo('rdp')">Connect</button></td></tr>
+    <tr><td><b>Moonlight</b><div class="dim">${r.sunshine?"Sunshine is on · best for games":"Sunshine is off on the server"}</div></td>
+     <td style="text-align:right"><button ${r.sunshine?"":"disabled"} onclick="pc('moonlight')">Open</button></td></tr></table>`}
+async function rdo(how){try{const r=await api("/api/remote",{srv:SID,how});toast(r.msg,5000)}catch(e){toast(e.message,5000)}}
+async function pc(what){try{const r=await api("/api/"+what,{srv:SID});toast(r.msg||"Done");if(TAB=="pc"&&what!="moonlight")rPC()}catch(e){toast(e.message,5000)}}
+async function sshopen(){try{await api("/api/ssh/open",{srv:SID,user:$("#su").value.trim()})}catch(e){toast(e.message)}}
+async function bind(){try{await api("/api/sync/bind",{srv:SID});toast("This PC can now sync in the background");rPC()}catch(e){toast(e.message)}}
+async function fadd(){const l=$("#fl").value.trim();if(!l)return;try{await api("/api/folders/add",{srv:SID,local:l,every:+$("#fe").value});rPC()}catch(e){toast(e.message)}}
+async function frun(i){await api("/api/folders/run",{i});setTimeout(rPC,600)}
+async function frm(i){if(confirm("Stop syncing this folder? (files already uploaded stay)")){await api("/api/folders/remove",{i});rPC()}}
+
+// ---------------------------------------------------------------- servers
+async function rServers(){const m=$("#main");m.innerHTML=`<div class="grid">
+  <div class="card"><h3>Your servers</h3><table>${S.servers.map(s=>`<tr><td><b>${esc(s.name)}</b>${s.id==S.main?'<span class="badge">★ MAIN</span>':""}<div class="dim mono">${esc(s.lan)} · ${esc(s.url||"no tunnel")}</div></td>
+     <td style="text-align:right">${s.id==S.main||S.servers.length<2?"":`<button onclick="mkMain('${s.id}')">Make main</button> `}<button class="bad" onclick="forget('${s.id}','${esc(s.name)}')">Forget</button></td></tr>`).join("")||'<tr><td class="dim">None yet.</td></tr>'}</table>
+   ${S.servers.length>1?'<div class="dim" style="margin-top:6px">The main server opens first and is where the desktop app gets its updates from.</div>':""}</div>
+  <div class="card"><h3>Start with this computer</h3><label class="row"><input type="checkbox" ${S.autostart?"checked":""} onchange="autoStart(this.checked)"> Open the Homelab desktop app when I sign in</label>
+   <div class="dim" style="margin-top:4px">Keeps folder sync running without having to start the app by hand. (The server PC's agent always starts with Windows / Linux by itself.)</div></div>
+  <div class="card"><h3>Desktop app updates</h3><label class="row"><input type="checkbox" ${S.auto_update?"checked":""} onchange="autoUpd(this.checked)"> Update the desktop app automatically</label>
+   <div class="dim" style="margin-top:4px">New versions come from your own server, checked after each approval. ${S.update&&S.update.state=="current"?"You have the newest one.":""}</div>
+   <div class="row" style="margin-top:8px"><button ${SID||S.main?"":"disabled"} onclick="chk()">Check now</button></div></div>
+  <div class="card"><h3>Add a server</h3><div class="dim">On the home Wi-Fi: run the agent's pair command, then type the five words it shows.</div>
+   <div class="row" style="margin-top:10px"><button onclick="scan()">🔍 Find on this network</button><span id="sc" class="dim"></span></div>
+   <div class="row" style="margin-top:8px"><input id="pb" placeholder="PC address, e.g. 192.168.1.50" style="flex:1"></div>
+   <div class="row" style="margin-top:8px"><input id="pw" placeholder="five pairing words" style="flex:1"><button class="p" onclick="pair()">Pair</button></div>
+   <details style="margin-top:8px"><summary class="dim">Advanced: paste the desktop key instead (desktop-token.txt beside the agent's config)</summary><div class="row" style="margin-top:6px"><input id="pt" placeholder="desktop key" style="flex:1"><button onclick="pair(1)">Add</button></div></details></div></div>`}
+async function scan(){$("#sc").textContent="Scanning…";try{const r=await api("/api/scan");$("#sc").innerHTML=r.found.map(f=>`<a href="#" onclick="$('#pb').value='${f.base}';return false">${esc(f.name)}${f.pairing?" (pairing open)":""}</a>`).join(" · ")||"none found"}catch(e){$("#sc").textContent=e.message}}
+async function pair(tok){try{const s=await api("/api/pair",tok?{base:$("#pb").value,token:$("#pt").value}:{base:$("#pb").value,words:$("#pw").value});SID=s.id;TAB="status";toast("Paired with "+s.name);render()}catch(e){toast(e.message,5000)}}
+async function mkMain(id){try{await api("/api/main",{srv:id});SID=id;toast("Main server set");render()}catch(e){toast(e.message)}}
+async function autoStart(on){try{await api("/api/settings",{autostart:on});toast(on?"Starts when you sign in":"Won't start by itself")}catch(e){toast(e.message)}}
+async function autoUpd(on){try{await api("/api/settings",{auto_update:on});toast(on?"Automatic updates on":"Automatic updates off")}catch(e){toast(e.message)}}
+async function forget(id,n){if(confirm("Forget "+n+" on this PC?")){await api("/api/forget",{srv:id});SID=null;render()}}
+
+addEventListener("click",e=>{if(e.target.classList?.contains("look-dot")&&MAP){document.body.className="t-"+document.documentElement.dataset.look}});
+$("#view").onclick=e=>{if(e.target.id=="view")e.target.style.display="none"};
+render();
+</script>
+</body></html>
